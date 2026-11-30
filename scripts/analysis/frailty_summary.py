@@ -34,7 +34,12 @@ VARIANTS = [
 COLS = [("crps", "CRPS"), ("mae", "MAE (d)"), ("coverage80", "80% cov."), ("width80", "80% width"),
         ("cindex", "C-index"), ("ece", "ECE")]  # fmt: skip
 FRAILTY_VARIANTS = ["sde_frailty", "sde_bayes", "sde_full"]
-ABLATION = [("sde_crps", "sde_base"), ("sde_frailty", "sde_crps"), ("sde_bayes", "sde_frailty"), ("sde_full", "sde_bayes")]
+ABLATION = [
+    ("sde_crps", "sde_base"),
+    ("sde_frailty", "sde_crps"),
+    ("sde_bayes", "sde_frailty"),
+    ("sde_full", "sde_bayes"),
+]
 T10_MAE, T10_COV = 3.0, 0.6  # success criterion 2 (plan.md)
 
 
@@ -100,7 +105,8 @@ def main() -> None:
     sig = ["# Paired fruit bootstrap (A − B; negative favours A; ✱ = 95 % interval excludes 0)", "",
            "Per prediction instance CRPS and |median − truth| are averaged over seeds, then fruit are resampled "
            "5,000 times. In-distribution rows are recalibrated; held-out rows are raw.", "",
-           "| Split | A | B | Δ CRPS [95 % CI] | Δ MAE (d) [95 % CI] | fruit |", "|---|---|---|---|---|---|"]  # fmt: skip
+           "| Split | A | B | Δ CRPS [95 % CI] | Δ MAE (d) [95 % CI] | fruit |",
+           "|---|---|---|---|---|---|"]  # fmt: skip
     pairs = []
     for s in SPLITS:
         for v in ["sde_base", *FRAILTY_VARIANTS]:

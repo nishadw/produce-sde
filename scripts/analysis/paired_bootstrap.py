@@ -38,7 +38,7 @@ def per_instance(run: Path, recal: bool) -> tuple[np.ndarray, np.ndarray, np.nda
 
 def seed_mean(root: Path, run: str, recal: bool) -> dict[str, tuple[str, float, float]]:
     acc: dict[str, list] = {}
-    dirs = sorted(root.glob(f"seed*/{run}"))
+    dirs = sorted(d for d in root.glob(f"seed*/{run}") if (d / "predictions_test.npz").exists())  # finished runs
     if not dirs:
         raise FileNotFoundError(f"no {root}/seed*/{run}")
     for d in dirs:
