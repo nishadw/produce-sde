@@ -1,5 +1,7 @@
 # Scanner views, time-series models and AML: A2SL avocados and mangoes
 
+> **Superseded in part (2026-11-17).** Every A2SL row that reads photo features was computed with the photo-key bug fixed in commit 1d78ff7: each visit received the fruit's *last* photo. Those rows are invalid; the reruns are logged under [2026-11-17](../2026-11-17_a2sl-imputation-random-start/plan.md). Microwave-only and mango rows are unaffected.
+
 Plan: [`plan.md`](plan.md) (experiment IDs AV*/MG*/A*). Plain-language summary:
 `../results/2026-11-12_views-time-series-models-and-aml.docx`, outside the repo, built by
 `scripts/reports/views_aml_figs.py` (ripen env) then `views_aml_report.py` (needs only python-docx, e.g.

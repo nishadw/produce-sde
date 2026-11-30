@@ -1,5 +1,7 @@
 # 2026-11-13 · Results brief: latent ODE, latent SDE, AML
 
+> **Superseded in part (2026-11-17).** Every A2SL row that reads photo features was computed with the photo-key bug fixed in commit 1d78ff7: each visit received the fruit's *last* photo. Those rows are invalid; the reruns are logged under [2026-11-17](../2026-11-17_a2sl-imputation-random-start/plan.md). Microwave-only and mango rows are unaffected.
+
 Plain-language version: `../results/2026-11-13_results-brief-ode-sde-aml.docx`, outside the repo
 (built by `scripts/reports/views_aml_figs.py`, `brief_figs.py`, then `brief_report.py`).
 
