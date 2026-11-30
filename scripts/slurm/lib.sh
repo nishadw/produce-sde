@@ -44,8 +44,9 @@ parse_flags() {
   [[ "${RIPEN_DRY_RUN:-0}" == 1 ]] && DRY=1
   if [[ $DRY -eq 1 ]]; then
     # every sbatch call, including the ones a study script makes directly, prints instead of submitting
-    _DRY_N=0
-    sbatch() { _DRY_N=$((_DRY_N + 1)); echo "[dry-run] sbatch $*" >&2; echo "dry-$_DRY_N"; }
+    # sbatch runs inside $(...) subshells, so the job-id counter lives in a file
+    _DRY_FILE="${_DRY_FILE:-$(mktemp)}"; export _DRY_FILE; [[ -s "$_DRY_FILE" ]] || echo 0 > "$_DRY_FILE"
+    sbatch() { local n; n=$(( $(cat "$_DRY_FILE") + 1 )); echo "$n" > "$_DRY_FILE"; echo "[dry-run] sbatch $*" >&2; echo "dry-$n"; }
     export RIPEN_ACCOUNT="${RIPEN_ACCOUNT:-ACCOUNT}" RIPEN_PARTITION="${RIPEN_PARTITION:-PARTITION}"
     export RIPEN_QOS="${RIPEN_QOS:-QOS}"
   fi
