@@ -4,6 +4,7 @@
 # Flags (parse with `parse_flags "$@"; set -- "${ARGS[@]}"`):
 #   --local    run each job inline in this shell instead of sbatch
 #   --dry-run  print every sbatch command instead of submitting (also RIPEN_DRY_RUN=1); job ids come back as dry-N
+# Per-job overrides: RIPEN_TIME (wall time, default 08:00:00), RIPEN_GPU, RIPEN_CPUS, RIPEN_MEM.
 #
 # SLURM identifiers: on UMIACS class accounts (nexusclass*) they default to account=class partition=class
 # qos=default; elsewhere set RIPEN_ACCOUNT / RIPEN_PARTITION / RIPEN_QOS. Other overrides: RIPEN_ENV (venv),
@@ -57,7 +58,9 @@ parse_flags() {
 submit() {
   local name="$1" cmd="$2"; shift 2
   if [[ $LOCAL -eq 1 ]]; then echo "### $name" >&2; bash -c "$cmd" >&2; echo "local"; return; fi
-  submit_raw "$name" "source '$RIPEN_ENV/bin/activate' && cd '$RIPEN_ROOT' && $cmd" 08:00:00 "$@"
+  # PYTHONPATH: the code of this checkout, even if the venv's editable install points at another one
+  submit_raw "$name" "source '$RIPEN_ENV/bin/activate' && cd '$RIPEN_ROOT' && export PYTHONPATH='$RIPEN_ROOT/src' && $cmd" \
+    "${RIPEN_TIME:-08:00:00}" "$@"
 }
 
 # submit_raw NAME "command" TIME [dependency-job-ids...]  -> sbatch without activating the venv; prints the job id
@@ -83,7 +86,7 @@ filter_runs() {
 
 # seed_jobs TAG ROOT run-args... : one job per run looping over RIPEN_SEEDS (default 1-5) into ROOT/seed<s>/<run_name>,
 # then one job (afterany, so one failed seed does not block the table) that recalibrates and writes summary.md and
-# summary_recal.md under ROOT. RIPEN_SUMMARY_ARGS go to summarize_seeds.py.
+# summary_recal.md under ROOT. RIPEN_SUMMARY_ARGS go to summarize_seeds.py; RIPEN_POST_CMD replaces that whole step.
 seed_jobs() {
   local tag="$1" root="$2"; shift 2
   local runs; mapfile -t runs < <(filter_runs "$@"); set -- "${runs[@]}"
@@ -93,7 +96,7 @@ seed_jobs() {
     local cmd="fail=0; for s in $seeds; do $PY scripts/run/train.py $data $args seed=\$s +train.seed=\$s 'out_dir=$root/seed'\$s'/\${run_name}' || fail=1; done; exit \$fail"
     JOBS[${tag}_$i]=$(submit "$tag-$i" "$cmd"); [[ "${JOBS[${tag}_$i]}" != local ]] && deps+=("${JOBS[${tag}_$i]}"); i=$((i + 1))
   done
-  local post="$PY scripts/analysis/recalibrate.py $root && $PY scripts/analysis/summarize_seeds.py --root $root ${RIPEN_SUMMARY_ARGS:-} && $PY scripts/analysis/summarize_seeds.py --root $root --recal ${RIPEN_SUMMARY_ARGS:-}"
+  local post="${RIPEN_POST_CMD:-$PY scripts/analysis/recalibrate.py $root && $PY scripts/analysis/summarize_seeds.py --root $root ${RIPEN_SUMMARY_ARGS:-} && $PY scripts/analysis/summarize_seeds.py --root $root --recal ${RIPEN_SUMMARY_ARGS:-}}"
   if [[ $LOCAL -eq 1 ]]; then bash -c "$post"; return; fi
   local dep=""; [[ ${#deps[@]} -gt 0 ]] && dep="--dependency=afterany:$(IFS=:; echo "${deps[*]}")"
   # shellcheck disable=SC2086
