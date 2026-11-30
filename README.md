@@ -27,20 +27,18 @@ The PDE solver matches the inverse-Gaussian first-passage law to 1e-3; parameter
 
 ## Results
 
-Each study has a technical write-up with every table in [`docs/experiments/`](docs/experiments) and a plain-language
-Word report, built by `scripts/reports/` into `../results` (a `results/` folder next to the repo, outside git). File
-names start with the date the study was first run. Since 2026-11-17 the code keeps only the latent ODE, latent SDE
-and transformer (plus CAML-style KD and SAMD training); the other baselines in the older studies are in git history
-before that date. Next study: [A2SL fill-in + random start](docs/plans/2026-11-17_a2sl-imputation-random-start.md). MAE = mean absolute error in days; CRPS = continuous ranked
-probability score (lower is better for both).
+Every study, oldest first, is one row of [`experiments/README.md`](experiments/README.md): a dated folder with the
+plan (written before running), the exact SLURM jobs, the report and its tables. Plain-language Word reports are built
+by `scripts/reports/` into `../results`, outside git. Since 2026-11-17 the code keeps only the latent ODE, latent SDE
+and transformer (plus CAML-style KD and SAMD training); older baselines are in git history before that date.
 
 | Date | Study | Headline |
 |---|---|---|
-| 2026-10-28 | [Avocado: latent SDE vs 12 baselines](docs/experiments/2026-10-28_avocado-latent-sde-vs-baselines/report.md) (public set, 478 fruit, 5 seeds) | At an unseen storage temperature the Arrhenius clock cuts MAE 1.5–2.4× vs ablated clocks; with a photo only every 3rd day the latent SDE ties GRU-D and the transformer (corrected 2026-11-15 after a censoring fix; it had looked like a clear win); 80 % intervals cover 94 % (SDE) vs 64 % (latent ODE). A small transformer is best in-distribution. |
-| 2026-11-06 | [Mango: photo vs microwave](docs/experiments/2026-11-06_mango-photo-vs-microwave/report.md) (48 lab fruit) | Microwave scans clearly beat photos; no model beats a known-age reference. |
-| 2026-11-10 | [Avocado: microwave scanner views](docs/experiments/2026-11-10_avocado-microwave-scanner-views/report.md) | The 0°, 120° and 240° rotation views beat 60°, 180° and 300° (14 of 16 paired tests). |
-| 2026-11-12 | [Views × time-series models × AML](docs/experiments/2026-11-12_views-time-series-models-and-aml/report.md) | Latent ODE is the best model on both fruits. Teacher-student gains on avocados come from the training schedule, not the scanner. |
-| 2026-11-13 | [Results brief: ODE, SDE, AML](docs/experiments/2026-11-13_results-brief-ode-sde-aml/README.md) | The scanner barely helps even the teacher (0.66 vs 0.71); every gain over photo-only comes from the take-turns training schedule (teacher phase + copy back), not the scanner. |
+| 2026-10-28 | [Avocado: latent SDE vs 12 baselines](experiments/2026-10-28_avocado-latent-sde-vs-baselines/report.md) | Arrhenius clock cuts unseen-temperature MAE 1.5–2.4× vs ablated clocks; a small transformer is best in-distribution; a Wiener process is best at cold storage |
+| 2026-11-06 → 11-13 | Lab mangoes and avocados, scanner views, teacher-student training | Microwave beats photo on mango; nothing beats known age; scanner teachers add little beyond the training schedule |
+| 2026-11-17 → 11-22 | Lab avocados: random start, all fruit, one-photo app | No honest model beats the no-photo forecast on the lab set; from one photo the transformer beats the latent SDE |
+
+MAE = mean absolute error in days; CRPS = continuous ranked probability score (lower is better for both).
 
 ## Quickstart
 
@@ -53,8 +51,8 @@ python scripts/run/train.py model=latent_sde data=synthetic train=smoke
 
 With the public avocado data (`python scripts/data/download_avocado.py`, then `make features`), each experiment is
 one Hydra command, e.g. `python scripts/run/train.py model=latent_sde data=avocado +experiment=logo splits.held_out=T10`.
-The full pipeline runs as SLURM jobs: `bash run_umiacs.sh pipeline` (`bash run_umiacs.sh all --local` to run
-without SLURM).
+The full pipeline runs as SLURM jobs: `bash run_umiacs.sh pipeline`; one study's jobs with
+`bash run_umiacs.sh exp <id> <stage>` (`--local` runs them without SLURM, `--dry-run` prints them).
 
 ## Repository layout
 
@@ -72,13 +70,13 @@ scripts/
   analysis/           summaries, recalibration, paired bootstrap, late fusion
   reports/            build the Word reports (into ../results, outside the repo) and their charts
 tests/              pytest suite (CPU)
+experiments/        one dated folder per study (plan, submit.sh, report, tables) + the chronological index
 docs/
-  experiments/        technical write-up + tables per study, dated
   background/         theory, literature review, dataset survey, proposal
-  plans/ data/        research plans; notes on the lab microwave data
-  progress_log.md     running log of what was done
+  research_plan.md    the pitch and the claims
+  data/               notes on the lab microwave data
 foundations/        separate side project: neural-SDE lecture, gradient benchmark, local-vol demo
-run_umiacs.sh       every experiment as SLURM jobs on the UMIACS cluster
+run_umiacs.sh       setup / data / pipeline, and `exp <id>` to run a study's submit script (helpers: scripts/slurm/)
 outputs/            (git-ignored) checkpoints, predictions, logs, regenerated summaries
 data/               (git-ignored) raw data; see data/README.md
 ```
@@ -97,9 +95,9 @@ See [`data/README.md`](data/README.md) for the expected layout and the ingest co
 - Tests and lint before pushing: `make test && make lint` (ruff, line length 120). CI runs the fast suite.
 - On the UMIACS cluster, compute goes through `sbatch` / `srun`, never the login node; see
   [`.claude/skills/umiacs/SKILL.md`](.claude/skills/umiacs/SKILL.md) and `run_umiacs.sh`.
-- New study: run outputs go to `outputs/<study>/`; add `docs/experiments/<YYYY-MM-DD>_<what-it-tests>/` with a
-  `report.md` and the tables it cites; Word reports are built by `scripts/reports/` into `../results`, outside the
-  repo, under the same name.
+- New study: `make new-exp SLUG=<what-it-tests> Q="<question>"` scaffolds `experiments/<YYYY-MM-DD>_<slug>/`
+  (plan, report, submit script) and its index row. Fill in the plan before running; run it with
+  `bash run_umiacs.sh exp <slug> <stage>` (add `--dry-run` to print the jobs); outputs go to `outputs/<id>/`.
 
 ## SDE foundations (side project)
 

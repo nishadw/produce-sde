@@ -1,4 +1,5 @@
-"""One-photo study (docs/plans/2026-11-22_one-photo-app.md): the app setting, one photo in -> days until spoiled out.
+"""One-photo study (experiments/2026-11-22_one-photo-app/plan.md): the app setting, one photo in -> days until
+spoiled out.
 
 Train on the public avocados (configs/splits/avocado_random_seed0.json, by fruit), every unspoiled photo its own
 example (``ripen.data.schema.one_photo``): no date, no storage group or temperature, no ripeness-stage input. Test on

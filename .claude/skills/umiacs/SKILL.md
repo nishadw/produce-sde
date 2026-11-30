@@ -36,13 +36,19 @@ Check live values with `show_qos`, `show_partition_qos`, `show_nodes -p class` (
 ## Running
 ```bash
 cd /fs/class-projects/fall2026/cmsc498z/nwajge/produce-sde
-bash run_umiacs.sh pipeline          # setup -> data -> every experiment -> summary, chained with afterok
 bash run_umiacs.sh setup             # one sbatch job: venv, install, CPU tests, smoke
-bash run_umiacs.sh data              # one sbatch job: avocado download (resumable) + loader check, splits, features
-bash run_umiacs.sh e1                # one experiment stage (e1-e4, e6, synthetic, summary); needs setup+data done
-RIPEN_AFTER=<jobid> bash run_umiacs.sh all   # make every submitted job wait on <jobid>
+bash run_umiacs.sh data              # one sbatch job: avocado download (resumable) + loader check, features, splits
+bash run_umiacs.sh list              # every study (experiments/<date>_<slug>/) and its submit scripts
+bash run_umiacs.sh exp frailty main --dry-run   # print a study's sbatch commands (id = folder name or unique substring)
+bash run_umiacs.sh exp frailty main             # submit them; outputs go to outputs/<study id>/
+bash run_umiacs.sh exp one-photo teacher        # a study's second script: experiments/<id>/submit_teacher.sh
+RIPEN_AFTER=<jobid> bash run_umiacs.sh exp ...  # make every submitted job wait on <jobid>
 ```
-Every job logs to `outputs/logs/ripen-<name>-<jobid>.out`. One-off commands:
+Studies are logged in date order in `experiments/README.md`; start a new one with `make new-exp SLUG=...`, fill in its
+`plan.md` (with success criteria) before submitting. Helpers (submit, seed_jobs, dry-run) are in `scripts/slurm/lib.sh`;
+`scripts/slurm/snap.sh` freezes HEAD into `../produce-sde-runs/<sha>` (a `git archive` export) for long sweeps, so commit
+and pull before submitting. Every job logs to `outputs/logs/ripen-<name>-<jobid>.out`. On CPU run one process per seed
+(XLA's code cache grows per fold). One-off commands:
 ```bash
 sbatch -p class -A class -q default --gres=gpu:1 -c 4 --mem=16G -t 2:00:00 -o outputs/logs/%x-%j.out \
   -J ripen-adhoc --wrap "source ./.ripen.env && source \$RIPEN_ENV/bin/activate && python scripts/run/train.py model=latent_sde data=avocado"
@@ -54,5 +60,5 @@ srun -p class -A class -q default --gres=gpu:1 -c 4 --mem=16G -t 1:00:00 --pty b
 - `sacct -u $USER -S today -o JobID,JobName%28,State,Elapsed,ExitCode` for finished jobs.
 - `tail -f outputs/logs/ripen-<name>-<jobid>.out`.
 - `DependencyNeverSatisfied` means an upstream `afterok` job failed: read its log, fix, `scancel` the stuck
-  dependents, and resubmit that stage (training writes to `outputs/runs/<run_name>`, so reruns overwrite).
+  dependents, and resubmit that stage (runs write to fixed output folders, so reruns overwrite).
 - `scancel -u $USER -n ripen-e3-...` / `scancel <jobid>` to cancel.

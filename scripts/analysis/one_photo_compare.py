@@ -1,4 +1,4 @@
-"""Summary of the one-photo study (docs/plans/2026-11-22_one-photo-app.md, scripts/run/one_photo.py).
+"""Summary of the one-photo study (experiments/2026-11-22_one-photo-app/plan.md, scripts/run/one_photo.py).
 
 For each model x photo variant and each test set (held-out public fruit, lab avocados): censored log score, day error
 (median forecast vs the actual spoil window, uncensored photos) and 80 % range coverage, every fruit weighing the same
@@ -52,8 +52,10 @@ def main() -> None:
                    "Trained on public avocados; fruit-weighted, mean over seeds. Score: censored log score (lower is "
                    "better). Day error: days between the median forecast and the actual spoil window.", ""]  # fmt: skip
     for m, lab in MODELS.items():
-        hdr = ("| Photo | Public score | Public day error | Public 80% cov | Lab score | Lab day error | Lab 80% cov "
-               "| Public day error T10 / T20 / Tamb | seeds |")
+        hdr = (
+            "| Photo | Public score | Public day error | Public 80% cov | Lab score | Lab day error | Lab 80% cov "
+            "| Public day error T10 / T20 / Tamb | seeds |"
+        )
         md += [f"## {lab}", "", hdr, "|---" * 9 + "|"]
         for f, flab in FEATS.items():
             seeds = sorted((ROOT / f"{m}_{f}").glob("seed*/predictions_lab.npz"))

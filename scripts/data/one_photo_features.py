@@ -1,4 +1,4 @@
-"""Photo features for the one-photo study (docs/plans/2026-11-22_one-photo-app.md), the same kind for the public
+"""Photo features for the one-photo study (experiments/2026-11-22_one-photo-app/plan.md), the same kind for the public
 avocados (training) and the lab avocados (test):
 
 * ``avocado_fruit_resnet18.npz``: ResNet-18 of the public fruit-only cut-outs (data/fruit_only/public, made by
