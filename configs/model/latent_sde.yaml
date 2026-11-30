@@ -39,3 +39,7 @@ pde_grid: 160              # r-grid points for the backward Kolmogorov solve
 pde_ds: 0.02               # physiological-time step
 pde_steps: 2500            # table covers s in [0, pde_ds * pde_steps]
 pde_r_min: -1.0
+frailty: false             # per-fruit random clock kappa(T) e^rho, rho ~ N(0, frailty_sd^2), q(rho | history)
+frailty_sd: 0.2            # initial prior sd of rho (learned)
+clock_kl_scale: auto       # weight of the Bayesian clock's KL per item: auto = 1 / (training items)
+encoder_kwargs: {}         # e.g. {d_model: 32, layers: 1} with encoder=transformer

@@ -4,13 +4,14 @@ matching). Each is an :class:`eqx.Module` with ``loss(batch, key)`` and
 
 from .base import ShelfLifeModel
 from .classical import StorageDay, TemporalMatching, WeibullAFT
-from .clock import ArrheniusClock, FixedClock, GroupClock, make_clock
+from .clock import ArrheniusClock, BayesArrheniusClock, FixedClock, GroupClock, make_clock
 from .latent import LatentDynamics
 from .registry import MODEL_REGISTRY, build_model
 from .sequence import SequenceSurvival
 
 __all__ = [
     "ArrheniusClock",
+    "BayesArrheniusClock",
     "FixedClock",
     "GroupClock",
     "LatentDynamics",

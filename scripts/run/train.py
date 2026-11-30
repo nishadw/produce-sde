@@ -47,7 +47,10 @@ def main(cfg: DictConfig) -> None:
     print(f"{cfg.data.name}: {len(tr)}/{len(va)}/{len(te)} items, groups {info.groups}, feat_dim {info.feat_dim}")
     key = jax.random.PRNGKey(int(cfg.seed))
     k_model, k_train, k_eval = jax.random.split(key, 3)
-    model = build_model(model_cfg_dict(cfg), info, k_model)
+    mcfg = model_cfg_dict(cfg)
+    if mcfg.get("clock_kl_scale") == "auto":  # the Bayesian clock's KL counts once per dataset: / training items
+        mcfg["clock_kl_scale"] = 1.0 / max(len(tr), 1)
+    model = build_model(mcfg, info, k_model)
     tcfg = TrainConfig(**OmegaConf.to_container(cfg.train, resolve=True))
     if hasattr(model, "fit"):  # Weibull AFT / temporal matching: fit directly, no gradient loop
         model = model.fit(tr, va, info, tcfg)

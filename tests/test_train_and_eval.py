@@ -39,3 +39,21 @@ def test_prediction_instances_and_summary(synthetic_items, synthetic_info, tmp_p
     s = summarize_by_group(preds.F, preds.lo, preds.hi, preds.group, synthetic_info.groups, preds.item_ids)
     assert "overall" in s and "fruit_weighted" in s
     json.dumps(s)  # serialisable
+
+
+def test_select_on_val_crps(tmp_path, synthetic_items, synthetic_info):
+    """``select_on="crps"`` keeps the epoch with the lowest validation CRPS (the reported metric), not the lowest
+    validation loss, and logs it per epoch."""
+    sp = make_splits(synthetic_items, seed=0)
+    tr, va = select(synthetic_items, sp["train"]), select(synthetic_items, sp["val"])
+    model = build_model({"name": "transformer", "horizon": 10}, synthetic_info, jax.random.PRNGKey(0))
+    cfg = TrainConfig(epochs=3, batch_size=8, patience=5, select_on="crps", select_n_obs=[1, 3])
+    best, hist = train(model, tr, va, synthetic_info, cfg, jax.random.PRNGKey(1), out_dir=tmp_path, log=lambda *_: None)
+    crps = [h["val_crps"] for h in hist]
+    assert all(np.isfinite(crps))
+    chosen = [h["selected"] for h in hist]
+    assert sum(chosen) >= 1 and hist[int(np.argmin(crps))]["selected"]
+    preds = predict_all(best, va, synthetic_info, jax.random.PRNGKey(0), n_obs_list=[1, 3])
+    from ripen.eval.metrics import compute_metrics
+
+    assert np.isclose(compute_metrics(preds.F, preds.lo, preds.hi).crps, min(crps), rtol=1e-4)

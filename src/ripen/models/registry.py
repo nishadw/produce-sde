@@ -10,6 +10,7 @@ from ..data.collate import DatasetInfo
 from .classical import StorageDay, TemporalMatching, WeibullAFT
 from .latent import LatentDynamics
 from .sequence import SequenceSurvival
+from .wiener import WienerDegradation
 
 
 def _seq(encoder):
@@ -34,6 +35,8 @@ def _seq(encoder):
 def _latent(kind):
     def make(cfg, info, key):
         kw = {k: v for k, v in cfg.items() if k not in ("name", "horizon")}
+        if kw.get("clock_kl_scale") == "auto":  # train.py sets 1 / (training items); other drivers get the default
+            kw.pop("clock_kl_scale")
         # snapshot data (every item one visit at t = 0) has t_max = 0; the posterior solve needs a non-empty grid
         t_max = max(info.t_max, 1.0)
         return LatentDynamics(info.feat_dim, len(info.groups), cfg["horizon"], t_max, key=key, kind=kind, **kw)
@@ -45,6 +48,14 @@ MODEL_REGISTRY = {
     "transformer": _seq("transformer"),
     "latent_ode": _latent("ode"),
     "latent_sde": _latent("sde"),
+    "wiener": lambda cfg, info, key: WienerDegradation(
+        len(info.groups),
+        cfg["horizon"],
+        cfg.get("clock", "arrhenius"),
+        cfg.get("clock_kwargs"),
+        cfg.get("obs_weight", 1.0),
+        key=key,
+    ),
     # fit directly (model.fit), not by the gradient loop
     "weibull": lambda cfg, info, key: WeibullAFT(
         info.feat_dim, cfg["horizon"], cfg.get("pca", 4), cfg.get("ridge", 1.0)

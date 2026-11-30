@@ -40,7 +40,7 @@ from nsde import sde_solve
 from ..data.collate import Batch
 from ..data.schema import SPOILED_STAGE
 from .clock import make_clock
-from .encoders import SequenceEncoder, VisitEncoder
+from .encoders import VisitEncoder, make_sequence_encoder
 from .fpt import crossing_prob, running_max_from
 from .fpt_pde import lookup, markov_interval_log_lik, survival_table
 from .heads import OrdinalHead
@@ -48,7 +48,7 @@ from .heads import OrdinalHead
 
 class LatentDynamics(eqx.Module):
     visit_enc: VisitEncoder
-    seq_enc: SequenceEncoder
+    seq_enc: eqx.Module
     z0_net: eqx.nn.MLP
     prior_r: eqx.nn.MLP | None  # structured: mu_R(r)
     log_sigma_r: eqx.nn.MLP | Array | None
@@ -63,6 +63,8 @@ class LatentDynamics(eqx.Module):
     clock: eqx.Module
     feature_dec: eqx.nn.MLP | None
     log_obs_scale: Array | None
+    frailty_head: eqx.nn.Linear | None  # q(rho | history) = N(mean, e^logvar) from the context
+    log_frailty_sd: Array  # prior rho ~ N(0, s^2), s learned (empirical Bayes)
     z0_prior_mean: Array
     z0_prior_logvar: Array
     z0_prior_learnable: bool = eqx.field(static=True)
@@ -99,6 +101,8 @@ class LatentDynamics(eqx.Module):
     pde_ds: float = eqx.field(static=True)
     pde_steps: int = eqx.field(static=True)
     pde_r_min: float = eqx.field(static=True)
+    frailty: bool = eqx.field(static=True)
+    clock_kl_scale: float = eqx.field(static=True)
 
     def __init__(
         self,
@@ -114,6 +118,7 @@ class LatentDynamics(eqx.Module):
         visit_dim: int = 32,
         width: int = 32,
         encoder: str = "gru",
+        encoder_kwargs: dict | None = None,
         use_images: bool = True,
         use_stages: bool = True,
         structured: bool = True,
@@ -152,6 +157,9 @@ class LatentDynamics(eqx.Module):
         pde_ds: float = 0.02,
         pde_steps: int = 2500,
         pde_r_min: float = -1.0,
+        frailty: bool = False,
+        frailty_sd: float = 0.2,
+        clock_kl_scale: float = 1.0 / 300,
     ):
         if kind not in ("sde", "ode"):
             raise ValueError(kind)
@@ -176,7 +184,19 @@ class LatentDynamics(eqx.Module):
         self.sigma_prior, self.sigma_prior_weight = sigma_prior, sigma_prior_weight
         self.pde_grid, self.pde_ds, self.pde_steps, self.pde_r_min = pde_grid, pde_ds, pde_steps, pde_r_min
         self.visit_enc = VisitEncoder(feat_dim, visit_dim, use_images, use_stages, key=ks[0])
-        self.seq_enc = SequenceEncoder(encoder, visit_dim, hidden, key=ks[1])
+        self.seq_enc = make_sequence_encoder(encoder, visit_dim, hidden, key=ks[1], **(encoder_kwargs or {}))
+        # per-fruit random clock: starts at the prior (zero weights, logvar = log s^2) so training begins from the
+        # plain model; kappa_i = kappa(T) e^rho_i multiplies the whole generator, so the PDE table is unchanged
+        self.frailty, self.clock_kl_scale = frailty, float(clock_kl_scale)
+        self.log_frailty_sd = jnp.log(jnp.asarray(frailty_sd, jnp.float32))
+        if frailty:
+            head = eqx.nn.Linear(hidden, 2, key=ks[9])
+            head = eqx.tree_at(lambda h: h.weight, head, jnp.zeros_like(head.weight))
+            self.frailty_head = eqx.tree_at(
+                lambda h: h.bias, head, jnp.asarray([0.0, 2.0 * float(jnp.log(frailty_sd))], jnp.float32)
+            )
+        else:
+            self.frailty_head = None
         self.z0_net = eqx.nn.MLP(hidden, 2 * latent_dim, hidden, 1, activation=jax.nn.gelu, key=ks[2])
         init_log_sigma = jnp.log(jnp.asarray(init_sigma, jnp.float32))
         tanh = jax.nn.tanh
@@ -341,6 +361,7 @@ class LatentDynamics(eqx.Module):
         return out
 
     def rate(self, batch: Batch) -> Array:
+        """Posterior-mean clock rate of each item's storage condition, ``[B]`` (no frailty)."""
         return jnp.clip(self.clock(batch.temp_k, batch.group), 1e-3, self.kappa_max)
 
     def pde_table(self) -> tuple[Array, Array]:
@@ -399,24 +420,56 @@ class LatentDynamics(eqx.Module):
     def _visit_idx(self, t: Array) -> Array:
         return jnp.clip(jnp.round(t * self.n_sub).astype(jnp.int32), 0, self.n_steps)
 
+    def frailty_posterior(self, batch: Batch, ctx: Array | None = None) -> tuple[Array, Array]:
+        """``q(rho | visible history)``: mean and log-variance, ``[B]`` each (prior values when frailty is off)."""
+        if ctx is None:
+            ctx = self.encode(batch)[0]
+        if self.frailty_head is None:
+            B = ctx.shape[0]
+            return jnp.zeros(B), jnp.full(B, 2.0 * self.log_frailty_sd)
+        out = jax.vmap(self.frailty_head)(ctx)
+        return out[:, 0], jnp.clip(out[:, 1], -12.0, 4.0)
+
+    def sample_rates(self, batch: Batch, ctx: Array, key: Array, n: int) -> tuple[Array, Array]:
+        """``n`` clock rates per item, ``[n, B]``, and the per-item KL of the frailty, ``[B]``.
+
+        A Bayesian clock (``sample``) contributes one (Ea, group offsets) draw per row; the frailty multiplies each
+        item's rate by ``e^rho``, ``rho ~ q(rho | history)``."""
+        B = batch.batch_size
+        k_clock, k_rho = jax.random.split(key)
+        if hasattr(self.clock, "sample"):
+            kap = self.clock.sample(k_clock, n, batch.temp_k, batch.group)
+        else:
+            kap = jnp.broadcast_to(self.clock(batch.temp_k, batch.group)[None], (n, B))
+        kl = jnp.zeros(B)
+        if self.frailty:
+            m, lv = self.frailty_posterior(batch, ctx)
+            rho = m[None] + jnp.exp(0.5 * lv)[None] * jax.random.normal(k_rho, (n, B))
+            kap = kap * jnp.exp(rho)
+            lv0 = 2.0 * self.log_frailty_sd
+            kl = 0.5 * (jnp.exp(lv - lv0) + m**2 / jnp.exp(lv0) - 1.0 + lv0 - lv)
+        return jnp.clip(kap, 1e-3, self.kappa_max), kl
+
     def _posterior_paths(self, batch: Batch, key: Array, n: int):
-        """``n`` posterior paths per item: ``(z_path [n, B, T, D], kl [n, B], kl_z0 [B], kappa [B])``."""
+        """``n`` posterior paths per item: ``(z_path [n, B, T, D], kl [n, B], kl_z0 [B], kappa [n, B])``; ``kl_z0``
+        includes the frailty's KL."""
         params, static = eqx.partition(self, eqx.is_inexact_array)
         B = batch.batch_size
         ctx, mu0, logvar0 = self.encode(batch)
-        k_z0, k_path = jax.random.split(key)
+        k_z0, k_path, k_rate = jax.random.split(key, 3)
         z0 = mu0[None] + jnp.exp(0.5 * logvar0)[None] * jax.random.normal(k_z0, (n, B, self.latent_dim))
         pm, plv = self.z0_prior_mean, self.z0_prior_logvar
         if not self.z0_prior_learnable:
             pm, plv = jax.lax.stop_gradient(pm), jax.lax.stop_gradient(plv)
         kl_z0 = 0.5 * jnp.sum(jnp.exp(logvar0 - plv) + (mu0 - pm) ** 2 / jnp.exp(plv) - 1.0 + plv - logvar0, axis=-1)
-        kappa = self.rate(batch)
+        kappa, kl_rho = self.sample_rates(batch, ctx, k_rate, n)
+        kl_z0 = kl_z0 + kl_rho
         keys = jax.random.split(k_path, n * B).reshape(n, B, 2)
 
         def solve(z, c, tn, ka, kk, tv, vis, st):
             return self._solve_path(params, static, z, c, tn, ka, kk, (tv, vis, st))
 
-        ys = jax.vmap(jax.vmap(solve), in_axes=(0, None, None, None, 0, None, None, None))(
+        ys = jax.vmap(jax.vmap(solve), in_axes=(0, None, None, 0, 0, None, None, None))(
             z0, ctx, batch.t_now, kappa, keys, batch.t, batch.visible, batch.stage
         )
         return ys[..., : self.latent_dim], ys[:, :, -1, -1], kl_z0, kappa
@@ -456,7 +509,7 @@ class LatentDynamics(eqx.Module):
                 return markov_interval_log_lik(S, r_grid, self.pde_ds, kap, t, r_v, vis, lo, hi, rc, sg)
 
             over_items = jax.vmap(one, in_axes=(0, 0, 0, 0, 0, 0, 0, 0))
-            ll = jax.vmap(over_items, in_axes=(None, None, 0, None, None, None, None, 0))(
+            ll = jax.vmap(over_items, in_axes=(0, None, 0, None, None, None, None, 0))(
                 kappa, batch.t, r_at, batch.visible, batch.spoil_lo, batch.spoil_hi, batch.right_censored, sig_at
             )  # [M, B]
             if self.event_mean == "log_mean":
@@ -476,6 +529,8 @@ class LatentDynamics(eqx.Module):
         kl = jnp.mean(kl_path, axis=0)
         elbo = obs_ll + self.spoil_weight * spoil_ll - self.kl_weight * (kl + kl_z0)
         loss = -jnp.mean(elbo)
+        if hasattr(self.clock, "kl"):  # global clock parameters: their KL once per dataset, i.e. / n_train per item
+            loss = loss + self.clock_kl_scale * self.clock.kl()
         if self.sigma_prior is not None and self.sigma_prior_weight > 0 and self.kind == "sde":
             s = jnp.mean(self.sigma_on_grid(jnp.linspace(1.0, 5.0, 9)))
             loss = loss + self.sigma_prior_weight * (jnp.log(s) - jnp.log(self.sigma_prior)) ** 2
@@ -494,7 +549,7 @@ class LatentDynamics(eqx.Module):
         if self.event_likelihood == "pde":
             S, r_grid = self.pde_table()
             r_now = jnp.take_along_axis(r_path, idx_now[None, :, None], axis=2)[:, :, 0]  # [M, B]
-            s_q = jnp.broadcast_to(kappa[None, :, None] * h[None, None, :], (M, batch.batch_size, h.shape[0]))
+            s_q = kappa[:, :, None] * h[None, None, :]  # [M, B, H]: each path's own clock (frailty, clock draw)
             surv = lookup(S, r_grid, self.pde_ds, s_q, jnp.broadcast_to(r_now[..., None], s_q.shape))
             return 1.0 - jnp.mean(surv, axis=0)
         rm = jax.vmap(jax.vmap(running_max_from), in_axes=(0, None))(r_path, idx_now)  # [M, B, T]
