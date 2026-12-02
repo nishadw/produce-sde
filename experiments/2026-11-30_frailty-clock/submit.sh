@@ -56,10 +56,24 @@ stage_smoke() {  # every variant on E1 and T10 for 2 optimiser steps, seed 1, in
 
 stage_summary() { JOBS[summary]=$(RIPEN_GPU=none submit frailty-summary "export JAX_PLATFORMS=cpu && $POST"); }
 
+# rerun the latent-SDE runs matching RIPEN_RUN_FILTER (required), then the tables, e.g. after a node failure:
+#   RIPEN_RUN_FILTER='run_name=sde_full__E1$' RIPEN_SBATCH_ARGS=--exclude=tron29 bash run_umiacs.sh exp frailty rerun
+stage_rerun() {
+  [[ -n "${RIPEN_RUN_FILTER:-}" ]] || die "rerun needs RIPEN_RUN_FILTER (a regex over the run arguments)"
+  local gpu; mapfile -t gpu < <(runs_for sde_base sde_crps sde_frailty sde_bayes sde_full)
+  RIPEN_TIME=16:00:00 RIPEN_POST_CMD="true" seed_jobs rerun "$OUT" "${gpu[@]}"
+  local deps=(); for k in "${!JOBS[@]}"; do [[ $k == rerun_[0-9]* ]] && deps+=("${JOBS[$k]}"); done
+  [[ ${#deps[@]} -gt 0 ]] || die "RIPEN_RUN_FILTER matched no latent-SDE run"
+  [[ $LOCAL -eq 1 ]] && { bash -c "$POST"; return; }
+  JOBS[summary]=$(RIPEN_GPU=none RIPEN_SBATCH_ARGS="${RIPEN_SBATCH_ARGS:-} --dependency=afterany:$(IFS=:; echo "${deps[*]}")" \
+    submit frailty-summary "export JAX_PLATFORMS=cpu && $POST")
+}
+
 case "${1:-}" in
   main) stage_main ;;
   smoke) stage_smoke ;;
   summary) stage_summary ;;
-  *) echo "usage: $0 main|smoke|summary [--dry-run|--local]" >&2; exit 2 ;;
+  rerun) stage_rerun ;;
+  *) echo "usage: $0 main|smoke|summary|rerun [--dry-run|--local]" >&2; exit 2 ;;
 esac
 report_jobs

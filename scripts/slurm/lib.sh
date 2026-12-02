@@ -71,10 +71,11 @@ submit_raw() {
   local real=(); for d in "${deps[@]}"; do [[ -n "$d" && "$d" != local ]] && real+=("$d"); done
   [[ ${#real[@]} -gt 0 ]] && dep="--dependency=afterok:$(IFS=:; echo "${real[*]}")"
   local gres="--gres=$RIPEN_GPU"; [[ "$RIPEN_GPU" == none ]] && gres=""  # RIPEN_GPU=none: CPU-only job
+  # RIPEN_SBATCH_ARGS: extra sbatch flags, e.g. "--exclude=tron29" to keep jobs off a broken node
   # shellcheck disable=SC2086
   sbatch --parsable --job-name="ripen-$name" --output="outputs/logs/%x-%j.out" --time="$time" \
     --cpus-per-task="${RIPEN_CPUS:-4}" --mem="${RIPEN_MEM:-16G}" \
-    $gres --account="$RIPEN_ACCOUNT" --partition="$RIPEN_PARTITION" --qos="$RIPEN_QOS" $dep \
+    $gres --account="$RIPEN_ACCOUNT" --partition="$RIPEN_PARTITION" --qos="$RIPEN_QOS" $dep ${RIPEN_SBATCH_ARGS:-} \
     --wrap="cd '$RIPEN_ROOT' && $cmd"
 }
 
