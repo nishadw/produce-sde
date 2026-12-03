@@ -1,6 +1,6 @@
 # Frailty clock (2026-11-30)
 
-**Status:** running · **Outputs:** `outputs/2026-11-30_frailty-clock/` · **Run:** `bash run_umiacs.sh exp frailty-clock main`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-11-30_frailty-clock/` · **Run:** `bash run_umiacs.sh exp frailty-clock main`
 
 ## Question
 Does a per-fruit random clock, a Bayesian Arrhenius clock and CRPS model selection close the latent SDE's gap to the
@@ -51,3 +51,4 @@ Ablation readout (not criteria): each step's paired difference to the one before
 ## Log
 - 2026-11-30: planned; code at 538c217.
 - 2026-11-30: smoke job 8664511 (every variant, E1 + T10, 2 steps) completed; main submitted at 0565e32 (jobs 8665201-8665242).
+- 2026-12-02: jobs sde-9/11/12/13/14/16 died on tron29 (segfaults at JAX start-up); rerun with --exclude=tron29 (8695133-8695140). All 140 runs complete. Verdict: neither criterion met; see report.md.

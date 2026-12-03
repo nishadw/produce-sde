@@ -21,8 +21,9 @@ folders listed. Plain-language Word reports are built by `scripts/reports/` into
   Its robust result is the clock: 1.5–2.4× lower error than ablated clocks at an unseen storage temperature. It
   loses to a small transformer in-distribution (CRPS 0.85 vs 0.74), to a Wiener degradation process at cold storage
   (5.5 vs 3.0 days), and on the lab sets nothing honest beats no-photo or known-age references.
-- **Diagnosis:** the forecast has no per-fruit speed (it depends only on the current latent and the temperature), the
-  clock has no uncertainty, and model selection uses the ELBO rather than the score reported.
+- **Latest (2026-11-30):** without test-time stage labels the latent SDE trails the transformer in-distribution by
+  ~0.2 CRPS, and per-fruit speed does not close it. Clock uncertainty brings cold storage close to the Wiener process.
+  Next: exact grid-filter training of the progression coordinate.
 - **Ops:** on CPU run one process per seed (XLA's code cache grows per fold); differences under ~0.1 nats on the lab
   sets are inside run-to-run noise.
 
@@ -38,7 +39,7 @@ folders listed. Plain-language Word reports are built by `scripts/reports/` into
 | 2026-11-17 | [A2SL: fill-in + random start](2026-11-17_a2sl-imputation-random-start/plan.md) | done (results in plan) | Do extrapolated visits and a random start let models learn the fruit, not the calendar? | Random start is needed; linear and logistic fills add nothing; every latent model loses to the no-photo forecast (1.17). Also reruns after the photo-key and KD-gradient fixes | `outputs/a2sl_synth_rs/`, `outputs/a2sl_synth_aml/`, `outputs/a2sl_impute/` |
 | 2026-11-19 | [A2SL: all 15 fruit, real photos](2026-11-19_a2sl-all-fruit/plan.md) | done (results in plan) | With every lab fruit and real photos only, does anything beat no-photo? | No honest model beats no-photo (1.15); storage-day and skin-colour matching win only via the day-rule labels / session lighting | `outputs/a2sl_all*/`, `outputs/a2sl_improve/`, `outputs/a2sl_pop_compare/` |
 | 2026-11-22 | [One photo in, days out](2026-11-22_one-photo-app/plan.md) | done (results in plan + Word report) | From a single photo, no date or temperature: public-trained, then lab fine-tuned with a scanner teacher | Public: transformer 1.80–1.88 vs latent SDE 2.20–2.27, SDE intervals far too wide (98 %). Lab fine-tune is the big step (transformer 0.48–0.69, SDE 0.91); teachers within seed spread; linear/logistic fill of training fruit does not help (transformer fruit-only 0.69 → 0.82 / 0.71) | `outputs/one_photo/`, `outputs/one_photo_teacher*/` |
-| 2026-11-30 | [frailty-clock](2026-11-30_frailty-clock/plan.md) | running | Does a per-fruit random clock, a Bayesian Arrhenius clock and CRPS model selection close the latent SDE's gap to the transformer in-distribution and to the Wiener process at cold storage? | — | `outputs/2026-11-30_frailty-clock/` |
+| 2026-11-30 | [Frailty clock](2026-11-30_frailty-clock/report.md) | done | Does a per-fruit random clock, a Bayesian Arrhenius clock and CRPS model selection close the latent SDE's gap to the transformer in-distribution and to the Wiener process at cold storage? | No. In-distribution gap to the transformer unchanged (+0.19 to +0.23 CRPS, labels removed); per-fruit speed adds nothing there. Clock uncertainty cuts T10 CRPS 4.19 → 2.52 (coverage 0.13 → 0.98), still behind Wiener (2.20), and widens intervals elsewhere. CRPS selection helps; next: exact grid-filter training | `outputs/2026-11-30_frailty-clock/` |
 <!-- new-exp: rows are added above this line -->
 
 ## Before the studies
