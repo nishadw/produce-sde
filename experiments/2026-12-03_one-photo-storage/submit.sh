@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # One photo + storage (2026-12-03): see plan.md. 4 models x {E1, T10, T20, Tamb} x seeds 1-3, fruit-only features
 # -> outputs/<id>/<model>_fruit[<tag>]__<split>/seed<s>/, then recalibration + tables.
-#   bash run_umiacs.sh exp one-photo-storage smoke | main | summary
+#   bash run_umiacs.sh exp one-photo-storage smoke | main | summary   (RIPEN_OP_MODELS="a b" limits main to those models)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/slurm/lib.sh"
 parse_flags "$@"; set -- "${ARGS[@]+"${ARGS[@]}"}"
 ID=2026-12-03_one-photo-storage
 OUT=outputs/$ID
 OP="$PY scripts/run/one_photo.py --features fruit --skip-lab --out $OUT"
-SEL="'train.select_n_obs=[1]'"
+SEL="'train.select_n_obs=[1]' train.patience=30 train.epochs=100"
 declare -A MODEL=(
   [transformer]="--model transformer --keep-storage"
   [transformer_blind]="--model transformer --tag _blind"
@@ -24,6 +24,7 @@ POST="$PY scripts/analysis/recalibrate.py $OUT && $PY scripts/analysis/study_sum
 stage_main() {
   local deps=() m s seed j
   for m in "${!MODEL[@]}"; do for s in E1 T10 T20 Tamb; do
+    [[ -n "${RIPEN_OP_MODELS:-}" && " $RIPEN_OP_MODELS " != *" $m "* ]] && continue  # e.g. RIPEN_OP_MODELS="grid_filter"
     local cmd="fail=0; for seed in 1 2 3; do $OP ${MODEL[$m]} --split $s --seed \$seed ${EXTRA[$m]:-} || fail=1; done; exit \$fail"
     if [[ $m == transformer* ]]; then
       j=$(RIPEN_GPU=none RIPEN_MEM=32G RIPEN_TIME=08:00:00 submit "op-$m-$s" "export JAX_PLATFORMS=cpu; $cmd")

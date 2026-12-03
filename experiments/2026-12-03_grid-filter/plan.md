@@ -49,4 +49,6 @@ Before the runs: `inspect_clock.py` on the 2026-11-30 `sde_bayes` models to see 
 
 ## Log
 - 2026-12-03: planned; model and tests in place (fast suite + slow evidence-recovery test pass).
+- 2026-12-03: first submission cancelled: with patience 10 a gf_base E1 run stopped at epoch 11 (test CRPS 3.3, C 0.58) while
+  validation CRPS still fell elsewhere (T10 split: 0.49 by epoch 31); resubmitted with patience 30, up to 100 epochs.
 - 2026-12-03: clock inspection (job 8711662) confirms the under-trained clock posterior; added `clock_lr_mult`.
