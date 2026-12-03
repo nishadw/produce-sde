@@ -1,0 +1,38 @@
+# One photo + storage (2026-12-03)
+
+**Status:** planned · **Outputs:** `outputs/2026-12-03_one-photo-storage/` · **Run:** `bash run_umiacs.sh exp one-photo-storage main`
+
+Experiment 2 of 4: the app setting. A phone photo of one avocado plus the answer to "fridge or counter?".
+
+## Question
+From one photo plus the storage temperature, does a physics-clock model forecast days left as well as the transformer,
+and better at a temperature never seen in training?
+
+## Why
+The 2026-11-22 one-photo study gave every model a photo and nothing else: the transformer won (log score 1.80–1.88 vs
+the latent SDE's 2.20–2.27), but no model knew the storage. A fridge (~4 °C) is colder than any training
+temperature; at an unseen cold temperature the transformer was 7.9 days off (2026-11-30) while the clock models held.
+
+## Setup
+- Data: Mendeley avocados; every unspoiled photo is its own example (`one_photo(..., keep_storage=True)`): one photo at
+  t = 0, its fruit's storage temperature, no date, no stage label at test. Fruit-only ResNet-18 features.
+- Splits: `E1` (fixed random split by fruit) and held-out `T10`, `T20`, `Tamb` (by storage group; T10 stands in for a
+  fridge). Seeds 1–3.
+- Models (`scripts/run/one_photo.py --keep-storage --skip-lab`):
+
+| Run | Model |
+|---|---|
+| `transformer_fruit__<split>` | transformer, temperature as input (no group embedding) |
+| `transformer_fruit_blind__<split>` | transformer without storage (the 2026-11-22 setting) |
+| `grid_filter_fruit__<split>` | grid filter: photo → ripeness, Arrhenius clock, survival table |
+| `grid_filter_fruit_full__<split>` | + Bayesian clock + per-fruit speed (quadrature) |
+
+## Success criteria (fixed before running)
+1. In-distribution (`E1`): the best grid filter is within 0.10 log score of the storage-aware transformer.
+2. Held-out `T10`: the best grid filter has lower CRPS than the storage-aware transformer (paired bootstrap), with
+   80 % coverage ≥ 0.7.
+3. Storage helps: the storage-aware transformer beats the blind one on `E1` (if not, the app question is moot for
+   in-range temperatures).
+
+## Log
+- 2026-12-03: planned.

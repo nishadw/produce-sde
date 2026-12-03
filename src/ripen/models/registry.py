@@ -8,6 +8,7 @@ import jax
 
 from ..data.collate import DatasetInfo
 from .classical import StorageDay, TemporalMatching, WeibullAFT
+from .grid_filter import GridFilter
 from .latent import LatentDynamics
 from .sequence import SequenceSurvival
 from .wiener import WienerDegradation
@@ -48,6 +49,17 @@ MODEL_REGISTRY = {
     "transformer": _seq("transformer"),
     "latent_ode": _latent("ode"),
     "latent_sde": _latent("sde"),
+    "grid_filter": lambda cfg, info, key: GridFilter(
+        info.feat_dim,
+        len(info.groups),
+        cfg["horizon"],
+        key=key,
+        **{
+            k: v
+            for k, v in cfg.items()
+            if k not in ("name", "horizon", "seed") and not (k == "clock_kl_scale" and v == "auto")
+        },
+    ),
     "wiener": lambda cfg, info, key: WienerDegradation(
         len(info.groups),
         cfg["horizon"],

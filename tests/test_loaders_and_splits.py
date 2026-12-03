@@ -89,3 +89,16 @@ def test_splits_are_by_item_and_disjoint(synthetic_items, tmp_path):
     logo = leave_one_group_out(synthetic_items, "T10")
     assert all(it.storage == "T10" for it in select(synthetic_items, logo["test"]))
     assert all(it.storage != "T10" for it in select(synthetic_items, logo["train"] + logo["val"]))
+
+
+def test_one_photo_keeps_storage_when_asked(synthetic_items):
+    from ripen.data.schema import one_photo
+
+    plain = one_photo(synthetic_items[:6])
+    kept = one_photo(synthetic_items[:6], keep_storage=True)
+    assert {it.storage for it in plain} == {"any"} and {it.temp_c for it in plain} == {20.0}
+    by_fruit = {it.item_id: it for it in synthetic_items[:6]}
+    for it in kept:
+        src = by_fruit[it.meta["fruit"]]
+        assert (it.storage, it.temp_c) == (src.storage, src.temp_c)
+        assert len(it.visits) == 1 and it.visits[0].t == 0.0

@@ -1,0 +1,40 @@
+# Exact grid filter (restored fpt_filter, 2026-12): the progression coordinate's density is propagated on a grid with
+# the forward Kolmogorov operator and multiplied by photo emissions; exact marginal likelihood, no sampled posterior.
+# Defaults are the photo-only app setting: labels teach the photo emission (aux_stage_weight) but never enter the filter.
+name: grid_filter
+horizon: ${horizon}
+use_images: true
+use_stages: false          # stage labels as filter emissions in training
+stages_at_test: false      # ... and in forecasts (only with use_stages)
+aux_stage_weight: 1.0      # cross-entropy of the photo's soft stage to its label (training only)
+drift_kind: mlp            # mlp | linear
+sigma_kind: mlp            # mlp | const
+monotone_drift: true
+width: 32
+clock: arrhenius           # arrhenius | bayes_arrhenius | group | fixed
+clock_kwargs: {ea_j_mol: 50000.0, rate_ref: auto, t_ref_c: 20.0}
+clock_kl_scale: auto       # Bayesian clock KL per item: auto = 1 / (training items)
+n_clock_samples: 8         # Bayesian clock draws averaged in forecasts
+frailty: false             # per-fruit speed rho ~ N(0, s^2), integrated out by quadrature
+frailty_sd: 0.2
+n_frailty_nodes: 7
+fixed_thresholds: false
+link_scale: 0.5
+learn_link_scale: true
+min_sigma: 0.001
+sigma_max: 1.0
+mu_max: 2.0
+kappa_max: 2.0
+init_sigma: 0.3
+z0_mean: 1.5
+z0_std: 0.5
+n_grid: 160
+r_min: -1.0
+ds: 0.02
+n_pow: 13
+pde_ds: 0.02
+pde_steps: 2500
+emission_width: 64
+visit_dim: 32
+emission_floor: 0.0001
+image_emission: always

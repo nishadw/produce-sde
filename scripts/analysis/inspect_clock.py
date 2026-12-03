@@ -25,7 +25,7 @@ def main() -> None:
     for run in map(Path, sys.argv[1:]):
         cfg = OmegaConf.load(run / "config.yaml")
         info = DatasetInfo.from_dict(json.loads((run / "info.json").read_text()))
-        mcfg = OmegaConf.to_container(cfg.model, resolve=True)
+        mcfg = dict(OmegaConf.to_container(cfg.model, resolve=True))  # type: ignore[arg-type]
         if mcfg.get("clock_kl_scale") == "auto":
             mcfg["clock_kl_scale"] = 0.003
         model = load_model(build_model(mcfg, info, jax.random.PRNGKey(0)), run / "model.eqx")
