@@ -1,17 +1,36 @@
-# Mango firmness (2026-12-03)
+# Mango: learned ripeness vs measured firmness (2026-12-03)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-03_mango-firmness/` · **Run:** `bash run_umiacs.sh exp 2026-12-03_mango-firmness <stage>`
+**Status:** planned · **Outputs:** `outputs/2026-12-03_mango-firmness/` · **Run:** `bash run_umiacs.sh exp mango-firmness data`, then `main`
+
+Experiment 4 of 4: the paper's second fruit, and the test of whether the model's hidden ripeness is a physical quantity.
 
 ## Question
 Does the model's learned ripeness track measured flesh firmness on mangoes it never trained on?
 
-## Setup
-- Data and splits:
-- Models and settings:
-- Seeds:
+## Data (University of Alabama lab, one storage room)
+| Batch | Fruit | Photos | Measured | Labels |
+|---|---|---|---|---|
+| Spring 2026 (in the repo since 2026-11-06) | 48 | one per fruit, on its cut day (days 0–14) | firmness (N), hue, Brix | ripeness class 1–5, derived from firmness |
+| Fall 2026 (new; `scripts/data/download_mango_fall.py`, `ingest_mango_fall.py`) | 24 | 3 views every other day until cut (photo days 0–8) | 7 × 7 flesh grid: firmness, Brix, L\*a\*b\* | none |
+
+Fall firmness falls from 12–30 at the first session to ~2.3 on day 8; no Fall fruit reached the senescent line
+(≤ 1 N), so Fall has no spoilage events: days-until-spoilage cannot be scored on it, and this study does not try.
+Photos are lab-camera images (Canon EOS R10) on a stand, with an ink grid drawn on every fruit in both batches.
+
+## Method (`scripts/run/mango_firmness.py`)
+- Grid filter as in `2026-12-03_grid-filter` (photo emissions, labels only as cross-entropy targets).
+- Training: Spring snapshots (photo + class label + spoiled-now / right-censored) and Fall photo series (no labels;
+  known unspoiled when cut). The filter's marginal likelihood learns from unlabelled series.
+- Six folds over the 72 fruit (by fruit, stratified by batch), seeds 1–5. Firmness, Brix and colour never train.
+- For each held-out fruit, the posterior mean ripeness at its cut day from the photo series and from the cut-day
+  photo alone; Spearman correlation with firmness (expected negative), with Brix and flesh a\* (secondary).
+- Controls: age (days since the first photo); within one cut day (Fall day 8, 12 fruit), where age is constant.
 
 ## Success criteria (fixed before running)
--
+1. Fall (clean: no labels, no firmness in training): |ρ(ripeness, firmness)| ≥ 0.7, negative.
+2. Reported either way: whether ripeness beats age, and whether it ranks the 12 same-day fruit (the 2026-11-06 mango
+   study found no model could rank fruit of the same age; within-day ρ −0.37 to +0.08).
+3. Spring results are reported but not counted: its classes come from firmness.
 
 ## Log
-- 2026-12-03: planned.
+- 2026-12-03: planned. Fall data download + ingest submitted (job 8711909).
