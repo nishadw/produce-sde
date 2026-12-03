@@ -57,3 +57,21 @@ def test_select_on_val_crps(tmp_path, synthetic_items, synthetic_info):
     from ripen.eval.metrics import compute_metrics
 
     assert np.isclose(compute_metrics(preds.F, preds.lo, preds.hi).crps, min(crps), rtol=1e-4)
+
+
+def test_clock_lr_mult_moves_the_clock_faster(synthetic_items, synthetic_info):
+    """The Bayesian clock's posterior spreads start at the prior and need to travel far; ``clock_lr_mult`` scales the
+    learning rate of the clock's parameters only."""
+    sp = make_splits(synthetic_items, seed=0)
+    tr = select(synthetic_items, sp["train"])
+    cfg = {"name": "grid_filter", "horizon": 10, "clock": "bayes_arrhenius", "n_clock_samples": 2,
+           "clock_kl_scale": 0.01}  # fmt: skip
+    moved = {}
+    for mult in (1.0, 50.0):
+        m0 = build_model(cfg, synthetic_info, jax.random.PRNGKey(0))
+        tc = TrainConfig(epochs=1, batch_size=8, max_steps=5, lr=1e-3, clock_lr_mult=mult)
+        m1, _ = train(m0, tr, [], synthetic_info, tc, jax.random.PRNGKey(1), log=lambda *_: None)
+        w0, w1 = m0.visit_enc.net.layers[0].weight, m1.visit_enc.net.layers[0].weight
+        moved[mult] = (float(abs(m1.clock.ea_log_sd_q - m0.clock.ea_log_sd_q)), float(abs(w1 - w0).max()))
+    assert moved[50.0][0] > 10 * moved[1.0][0]  # clock: much faster
+    assert moved[50.0][1] < 5 * moved[1.0][1]  # everything else: about the same

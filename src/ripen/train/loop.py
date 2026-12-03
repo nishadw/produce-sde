@@ -40,6 +40,8 @@ class TrainConfig:
     random_start_max: float = 6.0  # latest start, in days after the first visit (and never past spoil_lo)
     select_on: str = "loss"  # "loss" | "crps": what early stopping and the kept model minimise on validation
     select_n_obs: list[int] | str = "all_unspoiled"  # validation prefixes scored when select_on == "crps"
+    clock_lr_mult: float = 1.0  # learning-rate multiplier for the clock's parameters (a Bayesian clock's posterior
+    # spreads start at the prior and must travel ~2 in log space; at lr 1e-3 a few hundred steps cannot get there)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -84,8 +86,14 @@ def train(
 ):
     """Returns ``(best_model, history)``. ``history`` is a list of dicts; also written to ``out_dir/history.csv``."""
     rng = np.random.default_rng(cfg.seed)
-    opt = optax.chain(optax.clip_by_global_norm(cfg.grad_clip), optax.adamw(cfg.lr, weight_decay=cfg.weight_decay))
     params = eqx.filter(model, eqx.is_inexact_array)
+    base = optax.adamw(cfg.lr, weight_decay=cfg.weight_decay)
+    if cfg.clock_lr_mult != 1.0 and hasattr(model, "clock"):
+        labels = jax.tree.map(lambda _: "base", params)
+        labels = eqx.tree_at(lambda m: m.clock, labels, jax.tree.map(lambda _: "clock", params.clock))
+        fast = optax.adamw(cfg.lr * cfg.clock_lr_mult, weight_decay=0.0)
+        base = optax.multi_transform({"base": base, "clock": fast}, labels)
+    opt = optax.chain(optax.clip_by_global_norm(cfg.grad_clip), base)
     opt_state = opt.init(params)
 
     @eqx.filter_jit

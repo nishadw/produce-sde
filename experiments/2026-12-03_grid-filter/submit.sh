@@ -15,8 +15,8 @@ PREV=outputs/2026-11-30_frailty-clock
 GF="model=grid_filter train.select_on=crps 'train.select_n_obs=[1,3,5,8,12]'"
 declare -A VARIANT=(
   [gf_base]="$GF"
-  [gf_bayes]="$GF model.clock=bayes_arrhenius"
-  [gf_full]="$GF model.clock=bayes_arrhenius model.frailty=true"
+  [gf_bayes]="$GF model.clock=bayes_arrhenius train.clock_lr_mult=30"
+  [gf_full]="$GF model.clock=bayes_arrhenius train.clock_lr_mult=30 model.frailty=true"
 )
 declare -A SPLIT=([E1]="" [T10]="+experiment=logo splits.held_out=T10" [T20]="+experiment=logo splits.held_out=T20"
                   [Tamb]="+experiment=logo splits.held_out=Tamb")

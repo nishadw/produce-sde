@@ -21,7 +21,11 @@ The old FPT filter (removed 2026-11-17) was the most stable model of the October
   by cross-entropy (`aux_stage_weight=1`) and never enter a forecast.
 - `frailty=true`: each fruit's speed `e^rho` is integrated out by 7-node Gauss–Hermite quadrature (exact Bayesian
   inference over the speed, not an amortised posterior).
-- `clock=bayes_arrhenius`: as in 2026-11-30; 8 clock draws per forecast.
+- `clock=bayes_arrhenius`: as in 2026-11-30; 8 clock draws per forecast; the clock's parameters train at 30× the
+  learning rate (`train.clock_lr_mult=30`). `inspect_clock.py` on the 2026-11-30 models showed why: the posterior
+  spreads barely left their priors even for groups seen in training (Ea 0.35 → 0.25–0.33; group offsets
+  0.30 → 0.21–0.25), because a few hundred steps at lr 1e-3 move a log-spread by at most ~0.5. That explains the
+  over-wide intervals of the 2026-11-30 Bayesian-clock variants.
 - Model selection on validation CRPS over prefixes of 1, 3, 5, 8 and 12 photos.
 
 ## Setup
@@ -45,3 +49,4 @@ Before the runs: `inspect_clock.py` on the 2026-11-30 `sde_bayes` models to see 
 
 ## Log
 - 2026-12-03: planned; model and tests in place (fast suite + slow evidence-recovery test pass).
+- 2026-12-03: clock inspection (job 8711662) confirms the under-trained clock posterior; added `clock_lr_mult`.

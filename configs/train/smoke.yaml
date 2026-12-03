@@ -11,3 +11,4 @@ log_every: 1
 max_steps: 2
 select_on: loss
 select_n_obs: all_unspoiled
+clock_lr_mult: 1.0

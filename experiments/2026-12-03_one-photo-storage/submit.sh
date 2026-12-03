@@ -15,7 +15,7 @@ declare -A MODEL=(
   [grid_filter]="--model grid_filter --keep-storage"
   [grid_filter_full]="--model grid_filter --keep-storage --tag _full"
 )
-declare -A EXTRA=([grid_filter]="$SEL" [grid_filter_full]="$SEL model.clock=bayes_arrhenius model.frailty=true")
+declare -A EXTRA=([grid_filter]="$SEL" [grid_filter_full]="$SEL model.clock=bayes_arrhenius train.clock_lr_mult=30 model.frailty=true")
 
 VARS='grid_filter_fruit="grid filter" grid_filter_fruit_full="grid filter, full" transformer_fruit="transformer + storage" transformer_fruit_blind="transformer, no storage"'
 PAIRS="grid_filter_fruit:transformer_fruit grid_filter_fruit_full:transformer_fruit transformer_fruit:transformer_fruit_blind grid_filter_fruit_full:grid_filter_fruit"
