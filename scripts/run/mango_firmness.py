@@ -13,8 +13,9 @@ Data (both from the University of Alabama lab, one storage room):
   dynamics and the photo emission, HMM-style).
 
 Firmness, Brix and colour are never used in training (Spring's classes are derived from firmness, so Spring results
-are reported separately from Fall's, which are clean). Six folds over all 72 fruit (by fruit, stratified by batch);
-for every held-out fruit the posterior mean ripeness ``E[r | photos]`` at its cut day, from
+are reported separately from Fall's, which are clean). Six folds over the Spring fruit; every Fall fruit is scored by
+every fold's model (trained on Spring only: cross-batch transfer) and averaged. For every held-out fruit the
+posterior mean ripeness ``E[r | photos]`` at its cut day, from
 
 * ``series``: every photo up to the cut (Fall only), with real time gaps;
 * ``photo``: the cut-day photo alone (no time).
@@ -139,16 +140,23 @@ def pca_items(items: list[Item], fit_on: list[Item], k: int) -> list[Item]:
     return [replace(it, visits=[replace(v, features=proj(v.features)) for v in it.visits]) for it in items]
 
 
-def run_seed(seed: int, out: Path, epochs: int = 150, pca: int = 8) -> None:
-    raw = spring_items() + fall_items()
+def run_seed(seed: int, out: Path, epochs: int = 150, pca: int = 8, train_fall: bool = False) -> None:
+    """Folds over the Spring fruit. Each fold's model scores its held-out Spring fruit and, unless ``train_fall``,
+    every Fall fruit (never trained on: cross-batch transfer); Fall ripeness is averaged over the folds' models.
+    With ``train_fall`` the Fall fruit join the folds as unlabelled training series (the first design; it inverts
+    the ripeness scale on Fall, see plan.md)."""
+    spring, fall = spring_items(), fall_items()
+    raw = spring + fall if train_fall else spring
     fold = folds(raw)
-    rows = []
+    rows, fall_r = [], []
     for k in sorted(set(fold)):
         fit_on = [it for it, f in zip(raw, fold, strict=True) if f != k]  # PCA on the training folds' photos only
-        items = pca_items(raw, fit_on, pca) if pca else raw
+        items = (
+            pca_items(raw + ([] if train_fall else fall), fit_on, pca) if pca else raw + ([] if train_fall else fall)
+        )
         info = dataset_info(items)
-        test = [it for it, f in zip(items, fold, strict=True) if f == k]
-        rest = [it for it, f in zip(items, fold, strict=True) if f != k]
+        test = [it for it, f in zip(items[: len(raw)], fold, strict=True) if f == k]
+        rest = [it for it, f in zip(items[: len(raw)], fold, strict=True) if f != k]
         rng = np.random.default_rng(100 + k)
         val_ids = set(rng.choice([it.item_id for it in rest], size=max(4, len(rest) // 10), replace=False))
         tr = [it for it in rest if it.item_id not in val_ids]
@@ -157,11 +165,20 @@ def run_seed(seed: int, out: Path, epochs: int = 150, pca: int = 8) -> None:
         model = build_model(dict(MODEL), info, key)
         tc = TrainConfig(epochs=epochs, batch_size=8, lr=1e-2, patience=40, n_obs_mode="random", seed=seed)
         model, _ = train(model, tr, va, info, tc, jax.random.fold_in(key, 1), log=lambda *_: None)
+        if not train_fall:  # every Fall fruit, by this fold's model
+            ft = items[len(raw) :]
+            fall_r.append(
+                (posterior_mean_r(model, ft, info), posterior_mean_r(model, [last_photo_only(it) for it in ft], info))
+            )
         r_series = posterior_mean_r(model, test, info)
         r_photo = posterior_mean_r(model, [last_photo_only(it) for it in test], info)
         for it, rs, rp in zip(test, r_series, r_photo, strict=True):
             rows.append({**it.meta, "fold": k, "n_photos": len(it.visits), "r_series": float(rs), "r_photo": float(rp)})
         print(f"seed {seed} fold {k}: {len(tr)}/{len(va)}/{len(test)} fruit", flush=True)
+    if not train_fall:
+        rs, rp = np.mean([a for a, _ in fall_r], 0), np.mean([b for _, b in fall_r], 0)
+        for it, a, b in zip(fall, rs, rp, strict=True):
+            rows.append({**it.meta, "fold": -1, "n_photos": len(it.visits), "r_series": float(a), "r_photo": float(b)})
     d = out / f"seed{seed}"
     d.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(d / "heldout.csv", index=False)
@@ -212,11 +229,12 @@ def main() -> None:
     ap.add_argument("--summarize", action="store_true")
     ap.add_argument("--epochs", type=int, default=150)
     ap.add_argument("--pca", type=int, default=8, help="principal components of the photo features (0: raw 512-d)")
+    ap.add_argument("--train-fall", action="store_true", help="Fall fruit as unlabelled training series (first design)")
     a = ap.parse_args()
     if a.summarize:
         summarize(a.out)
     else:
-        run_seed(a.seed, a.out, a.epochs, a.pca)
+        run_seed(a.seed, a.out, a.epochs, a.pca, a.train_fall)
 
 
 if __name__ == "__main__":
