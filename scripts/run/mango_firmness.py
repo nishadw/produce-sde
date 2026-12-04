@@ -8,8 +8,9 @@ Data (both from the University of Alabama lab, one storage room):
   at t = 0, its class as a training label (never an input), spoiled-now if senescent, else right-censored at 0.
 * **Fall 2026** (``data/manifests/mango_fall_*.csv``): 24 fruit photographed from three views on day 0 and on their
   cut day (photo days 0-8), firmness / Brix / colour measured on a 7 x 7 flesh grid. No labels. A series item: every
-  photo at its day (two photos, one if cut on day 0); known unspoiled when cut (all firmness >= 1.8 N), so right-censored at the cut day. The filter's marginal
-  likelihood trains on these photo series without labels (the dynamics and the photo emission, HMM-style).
+  photo at its day (two photos, one if cut on day 0); known unspoiled when cut (all firmness >= 1.8 N), so
+  right-censored at the cut day. The filter's marginal likelihood trains on these photo series without labels (the
+  dynamics and the photo emission, HMM-style).
 
 Firmness, Brix and colour are never used in training (Spring's classes are derived from firmness, so Spring results
 are reported separately from Fall's, which are clean). Six folds over all 72 fruit (by fruit, stratified by batch);
