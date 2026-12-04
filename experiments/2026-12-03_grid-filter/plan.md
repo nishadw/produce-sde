@@ -1,6 +1,6 @@
 # Grid filter (2026-12-03)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-03_grid-filter/` · **Run:** `bash run_umiacs.sh exp grid-filter main`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-03_grid-filter/` · **Run:** `bash run_umiacs.sh exp grid-filter main`
 
 Experiment 1 of 4 in the paper plan (avocado: exact training, one photo + storage, temperature inference; mango:
 ripeness vs firmness). Every later study uses the model chosen here.
@@ -53,3 +53,4 @@ Before the runs: `inspect_clock.py` on the 2026-11-30 `sde_bayes` models to see 
   validation CRPS still fell elsewhere (T10 split: 0.49 by epoch 31); resubmitted with patience 30, up to 100 epochs.
 - 2026-12-03: clock inspection (job 8711662) confirms the under-trained clock posterior; added `clock_lr_mult`.
 - 2026-12-03: learning-rate probe (job 8712109; gf_base, E1, seed 1, 60 epochs, no early stop): validation CRPS at epoch 59 was 1.23 / 1.03 / 0.89 for lr 1e-3 / 3e-3 / 1e-2 (test 1.38 / 1.04 / 0.97). All runs use lr 1e-2, up to 120 epochs, patience 40; the clock multiplier is 3 (clock lr 3e-2). The lr 1e-3 runs are superseded.
+- 2026-12-04: done; see report.md.

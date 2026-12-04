@@ -1,6 +1,6 @@
 # Temperature from photos (2026-12-03)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-03_temperature-inference/` · **Run:** `bash run_umiacs.sh exp temperature-inference main` (after grid-filter)
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-03_temperature-inference/` · **Run:** `bash run_umiacs.sh exp temperature-inference main` (after grid-filter)
 
 Experiment 3 of 4. No new training: it inverts the grid filters trained in `2026-12-03_grid-filter`.
 
@@ -32,3 +32,4 @@ therefore varied.
 
 ## Log
 - 2026-12-03: planned.
+- 2026-12-04: done; see report.md.

@@ -1,6 +1,6 @@
 # One photo + storage (2026-12-03)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-03_one-photo-storage/` · **Run:** `bash run_umiacs.sh exp one-photo-storage main`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-03_one-photo-storage/` · **Run:** `bash run_umiacs.sh exp one-photo-storage main`
 
 Experiment 2 of 4: the app setting. A phone photo of one avocado plus the answer to "fridge or counter?".
 
@@ -38,3 +38,4 @@ temperature; at an unseen cold temperature the transformer was 7.9 days off (202
 - 2026-12-03: planned.
 - 2026-12-04: grid filters moved to CPU (RIPEN_OP_CPU=1). Five CPU jobs died with "LLVM compilation error: Cannot allocate memory": `predict_all` jitted a fresh lambda per call and CRPS selection calls it every epoch (bug 11 of 2026-10 again). Fixed with one module-level jitted function (test: `test_predict_all_compiles_once`); the failed combinations reran.
 - 2026-12-04: the one-photo grid filters ignored the photo (C-index 0.50–0.66). `inspect_one_photo_gf.py`: the four stage thresholds collapsed onto one point (3.24–3.31) with the link scale at its floor, so the photo only said "stage 1 or not" and the ripeness posterior was the same for every photo (sd 0.0002 across photos). One photo per fruit does not identify the stage spacing. Rerun with thresholds fixed in stage units (`_fixed` runs); the free-threshold runs stay in the tables.
+- 2026-12-04: done; see report.md.
