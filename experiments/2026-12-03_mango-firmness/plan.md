@@ -11,7 +11,7 @@ Does the model's learned ripeness track measured flesh firmness on mangoes it ne
 | Batch | Fruit | Photos | Measured | Labels |
 |---|---|---|---|---|
 | Spring 2026 (in the repo since 2026-11-06) | 48 | one per fruit, on its cut day (days 0–14) | firmness (N), hue, Brix | ripeness class 1–5, derived from firmness |
-| Fall 2026 (new; `scripts/data/download_mango_fall.py`, `ingest_mango_fall.py`) | 24 | 3 views every other day until cut (photo days 0–8) | 7 × 7 flesh grid: firmness, Brix, L\*a\*b\* | none |
+| Fall 2026 (new; `scripts/data/download_mango_fall.py`, `ingest_mango_fall.py`) | 24 | 3 views on day 0 and on the cut day (photo days 0–8; 3 fruit cut per day, 12 on day 8) | 7 × 7 flesh grid: firmness, Brix, L\*a\*b\* | none |
 
 Fall firmness falls from 12–30 at the first session to ~2.3 on day 8; no Fall fruit reached the senescent line
 (≤ 1 N), so Fall has no spoilage events: days-until-spoilage cannot be scored on it, and this study does not try.
@@ -33,4 +33,5 @@ Photos are lab-camera images (Canon EOS R10) on a stand, with an ink grid drawn 
 3. Spring results are reported but not counted: its classes come from firmness.
 
 ## Log
-- 2026-12-03: planned. Fall data download + ingest submitted (job 8711909).
+- 2026-12-03: planned. Fall data download + ingest (job 8711909): 135 photos. Only the fruit cut that day were
+  photographed on days 2, 4, 6, so each Fall fruit has two photos (day 0 and its cut day), one if cut on day 0.

@@ -1,7 +1,8 @@
-"""Download the Fall 2026 mango batch (University of Alabama lab; photos every other day, cut days 1-9) from Drive.
+"""Download the Fall 2026 mango batch (University of Alabama lab; day-0 and cut-day photos, flesh grids) from Drive.
 
-24 mangoes, photographed from three views on photo days 0, 2, 4, 6, 8 (2026-11-03 ... 11-11) until each was cut
-and its flesh measured (firmness, Brix, L*a*b* on a 7 x 7 grid). Writes
+24 mangoes, each photographed from three views on photo day 0 (2026-11-03) and again on the day it was cut (photo
+days 0, 2, 4, 6, 8; 3 fruit per day, the last 12 on day 8), then its flesh measured (firmness, Brix, L*a*b* on a
+7 x 7 grid). Writes
 
     data/mango_fall/photos/<YYYYMMDD>/M<NN>_D<day>_<view>.JPG
     data/mango_fall/Mango_Raw_Data_ID1-24.xlsx
