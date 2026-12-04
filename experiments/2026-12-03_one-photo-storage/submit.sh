@@ -14,11 +14,17 @@ declare -A MODEL=(
   [transformer_blind]="--model transformer --tag _blind"
   [grid_filter]="--model grid_filter --keep-storage"
   [grid_filter_full]="--model grid_filter --keep-storage --tag _full"
+  [grid_filter_fixed]="--model grid_filter --keep-storage --tag _fixed"
+  [grid_filter_full_fixed]="--model grid_filter --keep-storage --tag _full_fixed"
 )
-declare -A EXTRA=([grid_filter]="$SEL" [grid_filter_full]="$SEL model.clock=bayes_arrhenius train.clock_lr_mult=3 model.frailty=true")
+FULL="model.clock=bayes_arrhenius train.clock_lr_mult=3 model.frailty=true"
+# fixed_thresholds: one photo per fruit leaves the stage spacing unidentified; free thresholds collapsed onto one point
+# (inspect_one_photo_gf.py), so the photo said nothing about ripeness. Pinned to stage units, as in the recovery test.
+declare -A EXTRA=([grid_filter]="$SEL" [grid_filter_full]="$SEL $FULL" [grid_filter_fixed]="$SEL model.fixed_thresholds=true"
+                  [grid_filter_full_fixed]="$SEL $FULL model.fixed_thresholds=true")
 
-VARS='grid_filter_fruit="grid filter" grid_filter_fruit_full="grid filter, full" transformer_fruit="transformer + storage" transformer_fruit_blind="transformer, no storage"'
-PAIRS="grid_filter_fruit:transformer_fruit grid_filter_fruit_full:transformer_fruit transformer_fruit:transformer_fruit_blind grid_filter_fruit_full:grid_filter_fruit"
+VARS='grid_filter_fruit_fixed="grid filter (stage units)" grid_filter_fruit_full_fixed="grid filter, full (stage units)" grid_filter_fruit="grid filter (free thresholds)" grid_filter_fruit_full="grid filter, full (free thresholds)" transformer_fruit="transformer + storage" transformer_fruit_blind="transformer, no storage"'
+PAIRS="grid_filter_fruit_fixed:transformer_fruit grid_filter_fruit_full_fixed:transformer_fruit grid_filter_fruit_full_fixed:grid_filter_fruit_fixed transformer_fruit:transformer_fruit_blind grid_filter_fruit_full:grid_filter_fruit"
 POST="$PY scripts/analysis/recalibrate.py $OUT && $PY scripts/analysis/study_summary.py --root $OUT --layout run_first --title 'One photo + storage' --variants $VARS --pair $PAIRS --out $OUT/tables"
 
 stage_main() {
