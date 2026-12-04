@@ -39,12 +39,12 @@ def main() -> None:
     far = jnp.full((b.batch_size,), 1e6)
     _, live = m._filter_nodes(ops, m.rate(b), jnp.zeros_like(b.stage), b, far, far, jnp.ones_like(far, bool))
     r_mean = np.asarray(jnp.einsum("bn,n->b", live[0], r_grid))
-    true_stage = np.array([it.meta.get("stage", 0) for it in te])
     print(json.dumps({
         "link_scale": float(m.head.scale), "thresholds": np.round(np.asarray(m.head.thresholds()), 2).tolist(),
         "z0_mean": float(m.z0_mean), "z0_std": float(np.exp(m.z0_logstd)),
         "soft_stage_mean": np.round(np.asarray(q.mean(0)), 3).tolist(), "soft_stage_max_mean": float(q.max(1).mean()),
-        "posterior_r_sd_across_photos": float(r_mean.std()), "posterior_r_range": [float(r_mean.min()), float(r_mean.max())],
+        "posterior_r_sd_across_photos": float(r_mean.std()),
+        "posterior_r_range": [float(r_mean.min()), float(r_mean.max())],
     }, indent=1))  # fmt: skip
 
 
