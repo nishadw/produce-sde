@@ -1,6 +1,6 @@
 # Mango: learned ripeness vs measured firmness (2026-12-03)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-03_mango-firmness/` · **Run:** `bash run_umiacs.sh exp mango-firmness data`, then `main`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-03_mango-firmness/` · **Run:** `bash run_umiacs.sh exp mango-firmness data`, then `main`
 
 Experiment 4 of 4: the paper's second fruit, and the test of whether the model's hidden ripeness is a physical quantity.
 
@@ -39,3 +39,4 @@ Photos are lab-camera images (Canon EOS R10) on a stand, with an ink grid drawn 
   photographed on days 2, 4, 6, so each Fall fruit has two photos (day 0 and its cut day), one if cut on day 0.
 - 2026-12-04: first run (job 8714293, raw 512-d photo features): Fall ρ(ripeness, firmness) = +0.34 ± 0.16, the wrong sign; Spring −0.45; age −0.93. A ridge on the same features (`scripts/analysis/mango_ridge.py`) ranks Fall fruit by firmness (leave-one-out ρ +0.75 to +0.84; Spring → Fall +0.53 to +0.77), so the photos carry the signal and the filter's 512-input emission overfits ~60 training fruit. Rerun with 8 principal components fitted on each fold's training photos (`--pca 8`, the mango loader's reduction); the raw run's table is kept as `tables/summary_raw512.md`.
 - 2026-12-04: PCA rerun (job 8716637): Fall ρ = +0.56 ± 0.18, Brix +0.28, a* −0.32: the ripeness scale is inverted on Fall. Cause: Fall fruit trained as unlabelled series whose only supervision is "unspoiled at the cut", which rewards mapping late photos to low ripeness (far from the spoilage boundary). Final design: train on Spring only, score every Fall fruit with every fold's model (cross-batch transfer, as the ridge check). The two earlier runs are kept (`raw512/`, `tables/summary_raw512.md`, `train_fall_pca/`).
+- 2026-12-04: final run (job 8717093): Fall ρ −0.81 ± 0.04 (series), −0.75 (photo); criterion 1 met. See report.md.

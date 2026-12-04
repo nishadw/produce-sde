@@ -43,7 +43,7 @@ folders listed. Plain-language Word reports are built by `scripts/reports/` into
 | 2026-12-03 | [grid-filter](2026-12-03_grid-filter/plan.md) | planned | Does exact grid-filter training of the ripeness coordinate fix the latent SDE's over-wide intervals and close its in-distribution gap to the transformer, while keeping cold-storage extrapolation? | — | `outputs/2026-12-03_grid-filter/` |
 | 2026-12-03 | [one-photo-storage](2026-12-03_one-photo-storage/plan.md) | planned | From one photo plus the storage temperature, does a physics-clock model forecast days left as well as the transformer, and better at a temperature never seen in training? | — | `outputs/2026-12-03_one-photo-storage/` |
 | 2026-12-03 | [temperature-inference](2026-12-03_temperature-inference/plan.md) | planned | Can two photos a few days apart tell how warm a fruit was stored, and does forecasting with the inferred temperature match forecasting with the true one? | — | `outputs/2026-12-03_temperature-inference/` |
-| 2026-12-03 | [mango-firmness](2026-12-03_mango-firmness/plan.md) | planned | Does the model's learned ripeness track measured flesh firmness on mangoes it never trained on? | — | `outputs/2026-12-03_mango-firmness/` |
+| 2026-12-03 | [Mango: ripeness vs firmness](2026-12-03_mango-firmness/report.md) | done | Does the model's learned ripeness track measured flesh firmness on mangoes it never trained on? | Yes on a new batch: ρ = −0.81 (trained on Spring, tested on Fall), flesh redness +0.69. Age is better (−0.93) and same-day fruit cannot be ranked. Unlabelled series with only censoring inverted the scale (first two designs) | `outputs/2026-12-03_mango-firmness/` |
 <!-- new-exp: rows are added above this line -->
 
 ## Before the studies
