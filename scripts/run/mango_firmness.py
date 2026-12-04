@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import jax
@@ -122,12 +123,30 @@ def last_photo_only(it: Item) -> Item:
                 meta=it.meta)  # fmt: skip
 
 
-def run_seed(seed: int, out: Path, epochs: int = 150) -> None:
-    items = spring_items() + fall_items()
-    fold = folds(items)
-    info = dataset_info(items)
+def pca_items(items: list[Item], fit_on: list[Item], k: int) -> list[Item]:
+    """Every photo's features projected on the top ``k`` principal components of the ``fit_on`` photos (standardised).
+    The 512-d ResNet input with ~60 training fruit lets the photo emission overfit (a ridge on the same features
+    transfers from Spring to Fall, the unreduced filter does not); this is the reduction the mango loader uses."""
+    x = np.concatenate([v.features for it in fit_on for v in it.visits])
+    mu, sd = x.mean(0), x.std(0) + 1e-6
+    _, _, vt = np.linalg.svd((x - mu) / sd, full_matrices=False)
+    comp = vt[:k]
+    z_sd = (((x - mu) / sd) @ comp.T).std(0) + 1e-6
+
+    def proj(f):
+        return ((((f - mu) / sd) @ comp.T) / z_sd).astype(np.float32)
+
+    return [replace(it, visits=[replace(v, features=proj(v.features)) for v in it.visits]) for it in items]
+
+
+def run_seed(seed: int, out: Path, epochs: int = 150, pca: int = 8) -> None:
+    raw = spring_items() + fall_items()
+    fold = folds(raw)
     rows = []
     for k in sorted(set(fold)):
+        fit_on = [it for it, f in zip(raw, fold, strict=True) if f != k]  # PCA on the training folds' photos only
+        items = pca_items(raw, fit_on, pca) if pca else raw
+        info = dataset_info(items)
         test = [it for it, f in zip(items, fold, strict=True) if f == k]
         rest = [it for it, f in zip(items, fold, strict=True) if f != k]
         rng = np.random.default_rng(100 + k)
@@ -192,11 +211,12 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("outputs/2026-12-03_mango-firmness"))
     ap.add_argument("--summarize", action="store_true")
     ap.add_argument("--epochs", type=int, default=150)
+    ap.add_argument("--pca", type=int, default=8, help="principal components of the photo features (0: raw 512-d)")
     a = ap.parse_args()
     if a.summarize:
         summarize(a.out)
     else:
-        run_seed(a.seed, a.out, a.epochs)
+        run_seed(a.seed, a.out, a.epochs, a.pca)
 
 
 if __name__ == "__main__":

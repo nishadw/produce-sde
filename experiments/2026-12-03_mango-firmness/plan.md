@@ -35,3 +35,4 @@ Photos are lab-camera images (Canon EOS R10) on a stand, with an ink grid drawn 
 ## Log
 - 2026-12-03: planned. Fall data download + ingest (job 8711909): 135 photos. Only the fruit cut that day were
   photographed on days 2, 4, 6, so each Fall fruit has two photos (day 0 and its cut day), one if cut on day 0.
+- 2026-12-04: first run (job 8714293, raw 512-d photo features): Fall ρ(ripeness, firmness) = +0.34 ± 0.16, the wrong sign; Spring −0.45; age −0.93. A ridge on the same features (`scripts/analysis/mango_ridge.py`) ranks Fall fruit by firmness (leave-one-out ρ +0.75 to +0.84; Spring → Fall +0.53 to +0.77), so the photos carry the signal and the filter's 512-input emission overfits ~60 training fruit. Rerun with 8 principal components fitted on each fold's training photos (`--pca 8`, the mango loader's reduction); the raw run's table is kept as `tables/summary_raw512.md`.

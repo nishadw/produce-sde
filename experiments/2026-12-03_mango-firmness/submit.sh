@@ -16,7 +16,7 @@ stage_data() {
 
 stage_main() {
   local cmd="fail=0; for seed in 1 2 3 4 5; do $PY scripts/run/mango_firmness.py --seed \$seed --out $OUT || fail=1; done; \
-$PY scripts/run/mango_firmness.py --summarize --out $OUT; exit \$fail"
+$PY scripts/run/mango_firmness.py --summarize --out $OUT; $PY scripts/analysis/mango_ridge.py --out $OUT/tables; exit \$fail"
   JOBS[main]=$(RIPEN_GPU=none RIPEN_MEM=32G RIPEN_TIME=12:00:00 submit mango-firmness "export JAX_PLATFORMS=cpu; $cmd")
 }
 
