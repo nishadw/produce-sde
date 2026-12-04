@@ -1,0 +1,20 @@
+{
+  "lambda=10": {
+    "fall, leave-one-out": 0.8417391304347825,
+    "fall, same cut day, leave-one-out": -0.02097902097902098,
+    "spring, leave-one-out": 0.8887320885801129,
+    "spring -> fall": 0.5339130434782609
+  },
+  "lambda=100": {
+    "fall, leave-one-out": 0.8295652173913043,
+    "fall, same cut day, leave-one-out": -0.02097902097902098,
+    "spring, leave-one-out": 0.8777681285280069,
+    "spring -> fall": 0.6626086956521738
+  },
+  "lambda=1000": {
+    "fall, leave-one-out": 0.7530434782608695,
+    "fall, same cut day, leave-one-out": -0.08391608391608392,
+    "spring, leave-one-out": 0.8490013026487191,
+    "spring -> fall": 0.7652173913043477
+  }
+}

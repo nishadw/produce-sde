@@ -75,3 +75,16 @@ def test_clock_lr_mult_moves_the_clock_faster(synthetic_items, synthetic_info):
         moved[mult] = (float(abs(m1.clock.ea_log_sd_q - m0.clock.ea_log_sd_q)), float(abs(w1 - w0).max()))
     assert moved[50.0][0] > 10 * moved[1.0][0]  # clock: much faster
     assert moved[50.0][1] < 5 * moved[1.0][1]  # everything else: about the same
+
+
+def test_predict_all_compiles_once(synthetic_items, synthetic_info):
+    """predict_all runs every epoch under select_on="crps"; a fresh jit per call recompiled each time and, on CPU,
+    leaked compiled code until LLVM ran out of mapped memory (the 2026-12-04 one-photo failures; bug 11 of 2026-10)."""
+    from ripen.eval import evaluate
+
+    model = build_model({"name": "transformer", "horizon": 10}, synthetic_info, jax.random.PRNGKey(0))
+    predict_all(model, synthetic_items[:4], synthetic_info, jax.random.PRNGKey(0), n_obs_list=[1])
+    n0 = evaluate.TRACES["predict"]
+    for _ in range(3):
+        predict_all(model, synthetic_items[:4], synthetic_info, jax.random.PRNGKey(0), n_obs_list=[1])
+    assert evaluate.TRACES["predict"] == n0

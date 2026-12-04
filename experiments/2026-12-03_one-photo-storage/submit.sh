@@ -25,6 +25,7 @@ stage_main() {
   local deps=() m s seed j
   for m in "${!MODEL[@]}"; do for s in E1 T10 T20 Tamb; do
     [[ -n "${RIPEN_OP_MODELS:-}" && " $RIPEN_OP_MODELS " != *" $m "* ]] && continue  # e.g. RIPEN_OP_MODELS="grid_filter"
+    [[ -n "${RIPEN_OP_SPLITS:-}" && " $RIPEN_OP_SPLITS " != *" $s "* ]] && continue  # e.g. RIPEN_OP_SPLITS="T10"
     local cmd="fail=0; for seed in 1 2 3; do $OP ${MODEL[$m]} --split $s --seed \$seed ${EXTRA[$m]:-} || fail=1; done; exit \$fail"
     if [[ $m == transformer* || "${RIPEN_OP_CPU:-0}" == 1 ]]; then  # RIPEN_OP_CPU=1: grid filter on CPU too
       j=$(RIPEN_GPU=none RIPEN_MEM=32G RIPEN_TIME=08:00:00 submit "op-$m-$s" "export JAX_PLATFORMS=cpu; $cmd")

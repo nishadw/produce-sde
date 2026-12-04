@@ -36,3 +36,4 @@ temperature; at an unseen cold temperature the transformer was 7.9 days off (202
 
 ## Log
 - 2026-12-03: planned.
+- 2026-12-04: grid filters moved to CPU (RIPEN_OP_CPU=1). Five CPU jobs died with "LLVM compilation error: Cannot allocate memory": `predict_all` jitted a fresh lambda per call and CRPS selection calls it every epoch (bug 11 of 2026-10 again). Fixed with one module-level jitted function (test: `test_predict_all_compiles_once`); the failed combinations reran.
