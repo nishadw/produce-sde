@@ -128,7 +128,8 @@ def main() -> None:
             ("transformer", "transformer", False), ("wiener", "Wiener (reads labels)", False)],
             "dec03_grid_filter.png", "Experiment 1: exact training, several photos per fruit"),
         "one_photo": bars("2026-12-03_one-photo-storage", [
-            ("grid_filter_fruit", "grid filter", True), ("grid_filter_fruit_full", "grid filter, full", True),
+            ("grid_filter_fruit_fixed", "grid filter (stage units)", True),
+            ("grid_filter_fruit", "grid filter (free thresholds)", True),
             ("transformer_fruit", "transformer + storage", False),
             ("transformer_fruit_blind", "transformer, no storage", False)],
             "dec03_one_photo.png", "Experiment 2: one photo plus storage temperature"),

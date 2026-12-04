@@ -11,6 +11,13 @@ Plan: [plan.md](plan.md). Table: [`tables/summary.md`](tables/summary.md). Run o
 | 1. Cold call ≥ 90 % at a 4-day gap (E1) | **Not met.** 40–60 %, chance level (`gf_full` 0.60, `gf_base` 0.40). |
 | 2. Inferred-T forecast within 0.10 CRPS of true-T, better than 20 °C for cold fruit | **Not met in-distribution** (e.g. `gf_full`, start 0, gap 4: true T 2.78, inferred 4.02, fixed 20 °C 4.87). At held-out T10 the inferred-T forecast does beat a fixed 20 °C (2.3–3.8 vs 4.9–8.8), only because the inference leans cold for every fruit. |
 
+**Unresolved anomaly.** The forecast scores for 2- and 4-day gaps from the same start are identical to four decimals
+on two seeds checked (e.g. seed 1, start 0: true-T CRPS 2.5487 for both, on 71 vs 70 fruit), which forecasts from
+different "now" days should not be. `collate` places "now" at the second photo correctly, and on synthetic data the two
+gaps differ (1.613 vs 1.629), so the cause is not found. The temperature conclusion below does not depend on these
+columns (the inferred temperature itself differs between the two gaps); the forecast comparisons in criterion 2 should
+be treated as unverified.
+
 ## What the numbers say
 
 **The photos carry no usable temperature information through this model.** The inferred temperature is the same for
