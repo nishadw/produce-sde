@@ -122,7 +122,7 @@ def last_photo_only(it: Item) -> Item:
                 meta=it.meta)  # fmt: skip
 
 
-def run_seed(seed: int, out: Path, epochs: int = 80) -> None:
+def run_seed(seed: int, out: Path, epochs: int = 150) -> None:
     items = spring_items() + fall_items()
     fold = folds(items)
     info = dataset_info(items)
@@ -136,7 +136,7 @@ def run_seed(seed: int, out: Path, epochs: int = 80) -> None:
         va = [it for it in rest if it.item_id in val_ids]
         key = jax.random.PRNGKey(seed * 100 + k)
         model = build_model(dict(MODEL), info, key)
-        tc = TrainConfig(epochs=epochs, batch_size=8, lr=1e-3, patience=15, n_obs_mode="random", seed=seed)
+        tc = TrainConfig(epochs=epochs, batch_size=8, lr=1e-2, patience=40, n_obs_mode="random", seed=seed)
         model, _ = train(model, tr, va, info, tc, jax.random.fold_in(key, 1), log=lambda *_: None)
         r_series = posterior_mean_r(model, test, info)
         r_photo = posterior_mean_r(model, [last_photo_only(it) for it in test], info)
@@ -191,7 +191,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", type=Path, default=Path("outputs/2026-12-03_mango-firmness"))
     ap.add_argument("--summarize", action="store_true")
-    ap.add_argument("--epochs", type=int, default=80)
+    ap.add_argument("--epochs", type=int, default=150)
     a = ap.parse_args()
     if a.summarize:
         summarize(a.out)

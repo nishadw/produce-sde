@@ -22,7 +22,7 @@ The old FPT filter (removed 2026-11-17) was the most stable model of the October
 - `frailty=true`: each fruit's speed `e^rho` is integrated out by 7-node Gauss–Hermite quadrature (exact Bayesian
   inference over the speed, not an amortised posterior).
 - `clock=bayes_arrhenius`: as in 2026-11-30; 8 clock draws per forecast; the clock's parameters train at 30× the
-  learning rate (`train.clock_lr_mult=30`). `inspect_clock.py` on the 2026-11-30 models showed why: the posterior
+  learning rate (`train.clock_lr_mult`, 3× on top of lr 1e-2). `inspect_clock.py` on the 2026-11-30 models showed why: the posterior
   spreads barely left their priors even for groups seen in training (Ea 0.35 → 0.25–0.33; group offsets
   0.30 → 0.21–0.25), because a few hundred steps at lr 1e-3 move a log-spread by at most ~0.5. That explains the
   over-wide intervals of the 2026-11-30 Bayesian-clock variants.
@@ -52,3 +52,4 @@ Before the runs: `inspect_clock.py` on the 2026-11-30 `sde_bayes` models to see 
 - 2026-12-03: first submission cancelled: with patience 10 a gf_base E1 run stopped at epoch 11 (test CRPS 3.3, C 0.58) while
   validation CRPS still fell elsewhere (T10 split: 0.49 by epoch 31); resubmitted with patience 30, up to 100 epochs.
 - 2026-12-03: clock inspection (job 8711662) confirms the under-trained clock posterior; added `clock_lr_mult`.
+- 2026-12-03: learning-rate probe (job 8712109; gf_base, E1, seed 1, 60 epochs, no early stop): validation CRPS at epoch 59 was 1.23 / 1.03 / 0.89 for lr 1e-3 / 3e-3 / 1e-2 (test 1.38 / 1.04 / 0.97). All runs use lr 1e-2, up to 120 epochs, patience 40; the clock multiplier is 3 (clock lr 3e-2). The lr 1e-3 runs are superseded.

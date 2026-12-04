@@ -8,14 +8,14 @@ parse_flags "$@"; set -- "${ARGS[@]+"${ARGS[@]}"}"
 ID=2026-12-03_one-photo-storage
 OUT=outputs/$ID
 OP="$PY scripts/run/one_photo.py --features fruit --skip-lab --out $OUT"
-SEL="'train.select_n_obs=[1]' train.patience=30 train.epochs=100"
+SEL="'train.select_n_obs=[1]' train.lr=1e-2 train.patience=40 train.epochs=120"
 declare -A MODEL=(
   [transformer]="--model transformer --keep-storage"
   [transformer_blind]="--model transformer --tag _blind"
   [grid_filter]="--model grid_filter --keep-storage"
   [grid_filter_full]="--model grid_filter --keep-storage --tag _full"
 )
-declare -A EXTRA=([grid_filter]="$SEL" [grid_filter_full]="$SEL model.clock=bayes_arrhenius train.clock_lr_mult=30 model.frailty=true")
+declare -A EXTRA=([grid_filter]="$SEL" [grid_filter_full]="$SEL model.clock=bayes_arrhenius train.clock_lr_mult=3 model.frailty=true")
 
 VARS='grid_filter_fruit="grid filter" grid_filter_fruit_full="grid filter, full" transformer_fruit="transformer + storage" transformer_fruit_blind="transformer, no storage"'
 PAIRS="grid_filter_fruit:transformer_fruit grid_filter_fruit_full:transformer_fruit transformer_fruit:transformer_fruit_blind grid_filter_fruit_full:grid_filter_fruit"
