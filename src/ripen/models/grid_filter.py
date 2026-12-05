@@ -103,6 +103,8 @@ class GridFilter(eqx.Module):
     clock: eqx.Module
     emission: eqx.nn.MLP | None  # photo features -> logits over N_STAGES (soft stage), None if no images
     visit_enc: VisitEncoder | None
+    mod_nets: list | None  # continuous emissions: one MLP per "net" block, features -> (mu, raw sigma) on R
+    mod_scalar: Array | None  # [n_scalar, 3]: (a, log b, log s) of log x ~ N(a - b R, s^2) per "scalar" block
     z0_mean: Array
     z0_logstd: Array
     log_frailty_sd: Array
@@ -126,6 +128,8 @@ class GridFilter(eqx.Module):
     pde_steps: int = eqx.field(static=True)
     emission_floor: float = eqx.field(static=True)
     image_emission: str = eqx.field(static=True)
+    emission_kind: str = eqx.field(static=True)  # "stage" (soft stage mixture) | "continuous" (Gaussian on R)
+    modalities: tuple | None = eqx.field(static=True)  # ((kind, dim), ...) feature blocks; None: one photo block
     frailty: bool = eqx.field(static=True)
     n_frailty_nodes: int = eqx.field(static=True)
     n_clock_samples: int = eqx.field(static=True)
@@ -168,6 +172,8 @@ class GridFilter(eqx.Module):
         visit_dim: int = 32,
         emission_floor: float = 1e-4,
         image_emission: str = "always",
+        emission: str = "stage",
+        modalities: list | None = None,
         frailty: bool = False,
         frailty_sd: float = 0.2,
         n_frailty_nodes: int = 7,
@@ -178,6 +184,16 @@ class GridFilter(eqx.Module):
             raise ValueError("need images or stages")
         if image_emission not in ("always", "unlabelled_only"):
             raise ValueError(image_emission)
+        if emission not in ("stage", "continuous"):
+            raise ValueError(emission)
+        if modalities is not None and emission != "continuous":
+            raise ValueError("feature blocks (modalities) need emission='continuous'")
+        if modalities is not None:
+            kinds = [k for k, _ in modalities]
+            if any(k not in ("net", "skip", "scalar") for k in kinds) or "net" not in kinds:
+                raise ValueError(f"modalities: kinds are net / skip / scalar with at least one net, got {kinds}")
+            if sum(int(d) for _, d in modalities) != feat_dim:
+                raise ValueError(f"modalities cover {sum(int(d) for _, d in modalities)} features, data has {feat_dim}")
         if n_frailty_nodes > len(_GH_X):
             raise ValueError(f"n_frailty_nodes <= {len(_GH_X)}")
         ks = jax.random.split(key, 4)
@@ -204,11 +220,26 @@ class GridFilter(eqx.Module):
             self.log_sigma_r = eqx.nn.MLP(1, "scalar", width, 1, activation=tanh, key=ks[1])
         self.head = OrdinalHead(fixed=fixed_thresholds, link_scale=link_scale, learn_scale=learn_link_scale)
         self.clock = make_clock(clock, n_groups, **(clock_kwargs or {}))
-        if use_images:
+        self.emission_kind = emission
+        self.modalities = None if modalities is None else tuple((str(k), int(d)) for k, d in modalities)
+        self.mod_nets, self.mod_scalar = None, None
+        if use_images and emission == "stage":
             self.visit_enc = VisitEncoder(feat_dim, visit_dim, True, False, key=ks[2])
             self.emission = eqx.nn.MLP(visit_dim, N_STAGES, emission_width, 1, activation=jax.nn.gelu, key=ks[3])
         else:
             self.visit_enc, self.emission = None, None
+        if use_images and emission == "continuous":
+            dims = [d for k, d in self.modalities if k == "net"] if self.modalities else [feat_dim]
+            nk = jax.random.split(ks[3], len(dims))
+            self.mod_nets = [
+                eqx.nn.MLP(d, 2, emission_width, 1, activation=jax.nn.gelu, key=k)
+                for d, k in zip(dims, nk, strict=True)
+            ]
+            n_sc = sum(k == "scalar" for k, _ in (self.modalities or ()))
+            if n_sc:  # a = log 10, b = 0.5, s = 0.5: a measured quantity falling as R rises (firmness)
+                self.mod_scalar = jnp.tile(
+                    jnp.asarray([[jnp.log(10.0), jnp.log(0.5), jnp.log(0.5)]], jnp.float32), (n_sc, 1)
+                )
         self.z0_mean = jnp.asarray(z0_mean, jnp.float32)
         self.z0_logstd = jnp.log(jnp.asarray(z0_std, jnp.float32))
 
@@ -270,12 +301,46 @@ class GridFilter(eqx.Module):
         """``[K]`` logits of the photo's soft stage ``q(x)``."""
         return self.emission(self.visit_enc(feat, jnp.asarray(0)))
 
-    def visit_emission(self, e_stage: Array, stage: Array, feat: Array, alive: Array, dead: Array) -> Array:
+    def blocks(self) -> list[tuple[str, int, int, int]]:
+        """``(kind, start, dim, index among blocks of that kind)`` of the feature layout."""
+        if self.modalities is None:
+            return [("net", 0, -1, 0)]  # -1: the whole feature vector, always present
+        out, start, count = [], 0, {"net": 0, "scalar": 0, "skip": 0}
+        for k, d in self.modalities:
+            out.append((k, start, d, count[k]))
+            start, count[k] = start + d, count[k] + 1
+        return out
+
+    def net_params(self, j: int, x: Array) -> tuple[Array, Array]:
+        """Continuous emission of net block ``j``: the (mu, sigma) on R its features point to."""
+        out = self.mod_nets[j](x)
+        return out[0], 0.05 + jax.nn.softplus(out[1])
+
+    def scalar_emission(self, j: int, x: Array, r: Array) -> Array:
+        """Scalar block ``j`` (e.g. firmness): log x ~ N(a - b r, s^2), b > 0, as a function of r (max 1)."""
+        a, log_b, log_s = self.mod_scalar[j]
+        y = jnp.log(jnp.maximum(x, 1e-6))
+        return jnp.exp(-0.5 * ((y - (a - jnp.exp(log_b) * r)) / jnp.exp(log_s)) ** 2)
+
+    def visit_emission(self, r_grid: Array, e_stage: Array, stage: Array, feat: Array, alive: Array,
+                       dead: Array) -> Array:  # fmt: skip
         """Emission vector over the grid for one visit (stage 0 = unlabelled or hidden)."""
         n = e_stage.shape[1]
         e = jnp.ones(n)
         e = jnp.where(stage > 0, e_stage[jnp.clip(stage - 1, 0, N_STAGES - 1)], e)
-        if self.use_images:
+        if self.use_images and self.emission_kind == "continuous":
+            for kind, start, dim, j in self.blocks():
+                if kind == "skip":
+                    continue
+                x = feat if dim < 0 else feat[start : start + dim]
+                present = jnp.asarray(True) if dim < 0 else jnp.any(x != 0)
+                if kind == "net":
+                    mu, sd = self.net_params(j, x)
+                    e_j = jnp.exp(-0.5 * ((r_grid - mu) / sd) ** 2)
+                else:
+                    e_j = self.scalar_emission(j, x[0], r_grid)
+                e = jnp.where(present, e * e_j, e)
+        elif self.use_images:
             e_img = jax.nn.softmax(self.soft_stage_logits(feat)) @ e_stage
             use_img = jnp.asarray(True) if self.image_emission == "always" else (stage == 0)
             e = jnp.where(use_img, e * e_img, e)
@@ -298,7 +363,7 @@ class GridFilter(eqx.Module):
             x = kappa * jnp.clip(tk - t_prev, 0.0, None) / self.ds
             x = jnp.where(dead & (x < 1.0), 1.0, x)  # a spoiled visit needs at least one step of killing
             p_prop = propagate_time(pows, p, x)
-            p_new = p_prop * self.visit_emission(e_stage, sk, fk, alive, dead)
+            p_new = p_prop * self.visit_emission(r_grid, e_stage, sk, fk, alive, dead)
             z = jnp.sum(p_new)
             ok = z > 1e-20  # total collapse: keep the density, pay the floor
             p_new = jnp.where(ok, p_new / jnp.where(ok, z, 1.0), p_prop)
@@ -344,7 +409,16 @@ class GridFilter(eqx.Module):
         _, logw = self.frailty_nodes()
         ll = jax.nn.logsumexp(ll + logw[:, None], axis=0)  # integrate the fruit's speed out exactly
         loss = -jnp.mean(ll)
-        if self.use_images and self.aux_stage_weight > 0:  # labels teach the photo emission; never filtered on
+        if self.use_images and self.aux_stage_weight > 0 and self.emission_kind == "continuous":
+            # labels teach the first net block's ripeness read-out mu: -log P(stage | R = mu); never filtered on
+            _, start, dim, _ = next(b for b in self.blocks() if b[0] == "net")
+            x = batch.feat if dim < 0 else batch.feat[..., start : start + dim]
+            mu = jax.vmap(jax.vmap(lambda v: self.net_params(0, v)[0]))(x)  # [B, V]
+            present = jnp.ones_like(batch.visible) if dim < 0 else jnp.any(x != 0, axis=-1)
+            lab = batch.visible & (batch.stage > 0) & present
+            ce = -self.head.log_prob(mu, batch.stage)
+            loss = loss + self.aux_stage_weight * jnp.sum(jnp.where(lab, ce, 0.0)) / jnp.maximum(jnp.sum(lab), 1)
+        elif self.use_images and self.aux_stage_weight > 0:  # labels teach the photo emission; never filtered on
             logits = jax.vmap(jax.vmap(self.soft_stage_logits))(batch.feat)  # [B, V, K]
             lab = batch.visible & (batch.stage > 0)
             ce = -jnp.take_along_axis(
