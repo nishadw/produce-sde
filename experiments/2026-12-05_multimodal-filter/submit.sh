@@ -35,7 +35,7 @@ stage_main() {
   deps+=("$j")
   for v in "${!VARIANT[@]}"; do
     j=$(RIPEN_GPU=none RIPEN_MEM=32G RIPEN_TIME=12:00:00 submit "mm-$v" \
-      "export JAX_PLATFORMS=cpu; $GF ${VARIANT[$v]} --seeds 1 2 3 model.emission=continuous")
+      "export JAX_PLATFORMS=cpu; $GF ${VARIANT[$v]} model.emission=continuous --seeds 1 2 3")
     JOBS[mm_$v]=$j; deps+=("$j")
   done
   [[ $LOCAL -eq 1 ]] && { bash -c "$POST"; return; }
