@@ -1,6 +1,6 @@
 # Multimodal filter (2026-12-05)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-05_multimodal-filter/` · **Run:** `bash run_umiacs.sh exp multimodal-filter <stage>`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-05_multimodal-filter/` · **Run:** `bash run_umiacs.sh exp multimodal-filter <stage>`
 
 ## Question
 Does an exact multimodal grid filter, with every sensor a continuous likelihood on one physical ripeness, make
@@ -59,3 +59,4 @@ If 1 fails, the paper reports exact multimodal filtering as a method without the
 ## Log
 - 2026-12-05: planned.
 - 2026-12-05: first submission failed at start-up: `--seeds 1 2 3 model.emission=...` let argparse read the override as a seed, and `grid_filter.yaml` lacked the `emission` key. Fixed and resubmitted. The `d0` leak named above only changes the targets of pre-cut instances; the headline cut-day population Brier uses each fruit's own status, so `d0` stays as in 2026-11-06 for comparability.
+- 2026-12-05: done (jobs 8749309-8749318); see report.md.
