@@ -73,3 +73,18 @@ def test_interval_log_prob_sums_bins():
     assert float(lp_exact[0]) == pytest.approx(np.log(0.1), abs=1e-5)
     F = np.asarray(pmf_to_cdf(logits))
     assert np.allclose(F[0], np.cumsum([0.1, 0.2, 0.3, 0.25]))
+
+
+def test_interval_beyond_horizon_uses_the_after_bin():
+    """A spoilage window entirely past the horizon (e.g. days 50-55 with H = 10) has the probability of the "after H"
+    bin, not zero; before 2026-12-06 its log-probability was -inf (warped cold sequences blew up the loss)."""
+    import jax.numpy as jnp
+
+    from ripen.models.base import interval_log_prob_from_logits
+
+    logits = jnp.zeros((1, 12))  # H = 10: days 0..10 + "after"
+    lp = interval_log_prob_from_logits(logits, jnp.asarray([50.0]), jnp.asarray([55.0]), jnp.asarray([False]))
+    assert np.isclose(float(lp[0]), np.log(1 / 12), atol=1e-5)
+    # a window straddling the horizon (8, 20] covers days 9, 10 and the after bin
+    lp2 = interval_log_prob_from_logits(logits, jnp.asarray([8.0]), jnp.asarray([20.0]), jnp.asarray([False]))
+    assert np.isclose(float(lp2[0]), np.log(3 / 12), atol=1e-5)
