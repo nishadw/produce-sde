@@ -13,7 +13,7 @@ declare -A SPLIT=([E1]="" [T10]="+experiment=logo splits.held_out=T10" [T20]="+e
                   [Tamb]="+experiment=logo splits.held_out=Tamb")
 VARS='pin_bayes="pinned stages, Bayesian Arrhenius" pin_ratkowsky="pinned stages, Ratkowsky" gf_bayes="free stages, Bayesian Arrhenius (12-03)" transformer=transformer wiener="Wiener (reads labels)"'
 PAIRS="pin_bayes:gf_bayes pin_ratkowsky:gf_bayes pin_bayes:transformer pin_ratkowsky:transformer pin_bayes:wiener"
-TI="for r in pin_bayes pin_ratkowsky; do for s in 1 2 3; do $PY scripts/run/infer_temperature.py $OUT/seed\$s/\${r}__E1 --starts 0 2 --out $OUT/temperature/\${r}__E1/seed\$s; done; done"
+TI="for r in pin_bayes pin_ratkowsky; do for s in 1 2 3; do [ -e $OUT/seed\$s/\${r}__E1/model.eqx ] && $PY scripts/run/infer_temperature.py $OUT/seed\$s/\${r}__E1 --starts 0 2 --out $OUT/temperature/\${r}__E1/seed\$s; done; done; true"
 POST="$PY scripts/analysis/recalibrate.py $OUT && $PY scripts/analysis/study_summary.py --root $OUT --title 'Pinned stages' --variants $VARS --pair $PAIRS --out $OUT/tables && $PY scripts/analysis/same_age_cindex.py --root $OUT --runs pin_bayes__E1 pin_ratkowsky__E1 gf_bayes__E1 transformer__E1 --out $OUT/tables/same_age.json && $TI && $PY scripts/analysis/temperature_summary.py --root $OUT/temperature --out $OUT/tables/temperature"
 
 link() { local s v sp; for s in 1 2 3; do mkdir -p "$OUT/seed$s"; for v in gf_bayes transformer wiener; do for sp in E1 T10 T20 Tamb; do
