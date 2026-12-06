@@ -48,3 +48,13 @@ CRPS (in-distribution recalibrated, held-out raw), mean of 5 seeds; 80 % coverag
 - It does not yet hold for warm held-out temperatures; the clock's group offsets need fixing before the paper claims
   "calibrated everywhere".
 - `gf_bayes` / `gf_full` are the models used by the temperature-inference study.
+
+## Correction (2026-12-06)
+
+The grid filter in this study does not use the photos. Its four stage thresholds sit in a narrow band (3.4–3.8) with a
+sharp link, and the ripeness it reads from a photo is the same for every photo (`inspect_one_photo_gf.py`; same-age
+C-index 0.50, chance). Its forecasts come from elapsed time since the first photo plus the clock. "Tied with the
+transformer in-distribution" therefore means **elapsed time + a physical clock comes within 0.09 CRPS of a transformer
+that reads the photos**, and the cold-storage result is a property of the clock, not of photo reading. Pinning the
+thresholds did not change this ([2026-12-06 pinned stages](../2026-12-06_pinned-stages/report.md)). The per-fruit speed
+rerun after the far-censoring fix also changed nothing (in-distribution +0.001, T10 +0.14).
