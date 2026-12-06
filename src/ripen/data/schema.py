@@ -229,3 +229,17 @@ def one_photo(
             out.append(Item(f"{it.item_id}@{k}", it.produce, st, tc, [vis], it.spoil_lo - v.t,
                             it.spoil_hi - v.t, rh=it.rh, meta=meta))  # fmt: skip
     return out
+
+
+def arrhenius_warp(item: Item, temp_c: float, ea_j_mol: float = 50_000.0) -> Item:
+    """The same fruit as if stored at ``temp_c``: physics as data. Under an Arrhenius clock a fruit at temperature
+    ``T`` reaches a ripeness after ``s / kappa(T)`` days, so moving it to ``T'`` multiplies every time (visits and the
+    spoilage window) by ``kappa(T) / kappa(T')``; the photos and stages, which depend on ripeness only, stay. Used to
+    augment black-box training with temperatures the data do not have (experiments/2026-12-06_physics-as-data)."""
+    r = 8.314
+    f = math.exp(ea_j_mol / r * (1.0 / (temp_c + 273.15) - 1.0 / (item.temp_c + 273.15)))
+    visits = [replace(v, t=v.t * f) for v in item.visits]
+    hi = item.spoil_hi * f if math.isfinite(item.spoil_hi) else item.spoil_hi
+    meta = {**item.meta, "warped_from_c": item.temp_c, "warp_factor": f}
+    return replace(item, item_id=f"{item.item_id}~{temp_c:g}C", temp_c=temp_c, visits=visits,
+                   spoil_lo=item.spoil_lo * f, spoil_hi=hi, meta=meta)  # fmt: skip

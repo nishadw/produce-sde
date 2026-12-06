@@ -12,9 +12,10 @@ from pathlib import Path
 
 import hydra
 import jax
+import numpy as np
 from omegaconf import DictConfig, OmegaConf
 
-from ripen.data.schema import all_starts
+from ripen.data.schema import all_starts, arrhenius_warp
 from ripen.models import build_model
 from ripen.pipeline import (
     dataset_info,
@@ -43,6 +44,14 @@ def main(cfg: DictConfig) -> None:
         te = all_starts(te, smax)
         te_real = None if te_real is None else all_starts(te_real, smax)
     info = dataset_info(items)  # before start shifts, so they do not move the clock's initial rate
+    aug = cfg.get("augment") or {}
+    if int(aug.get("arrhenius_copies", 0)) > 0:  # warm sequences re-timed to random temperatures (training only)
+        rng = np.random.default_rng(int(cfg.seed))
+        temps = lambda: float(rng.uniform(aug.temp_min_c, aug.temp_max_c))  # noqa: E731
+        tr = tr + [
+            arrhenius_warp(it, temps(), float(aug.ea_j_mol)) for it in tr for _ in range(int(aug.arrhenius_copies))
+        ]
+        print(f"augment: {len(tr)} training items after {aug.arrhenius_copies} Arrhenius copies per fruit")
     (out / "info.json").write_text(json.dumps(info.to_dict(), indent=2))
     print(f"{cfg.data.name}: {len(tr)}/{len(va)}/{len(te)} items, groups {info.groups}, feat_dim {info.feat_dim}")
     key = jax.random.PRNGKey(int(cfg.seed))

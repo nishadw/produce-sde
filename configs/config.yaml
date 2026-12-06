@@ -14,6 +14,12 @@ eval:
   batch_size: 64
   n_obs_ablation: [1, 2, 3, 5, 8]
 
+augment:                        # physics as data (experiments/2026-12-06_physics-as-data)
+  arrhenius_copies: 0           # per training fruit: this many copies moved to a random temperature (Arrhenius warp)
+  ea_j_mol: 50000.0
+  temp_min_c: 4.0
+  temp_max_c: 24.0
+
 splits:
   mode: random                  # random (70/15/15 by item) | logo (leave one storage group out)
   held_out: T10                 # used when mode == logo

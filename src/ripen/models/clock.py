@@ -126,7 +126,56 @@ class BayesArrheniusClock(eqx.Module):
         )
 
 
+class BayesRatkowskyClock(eqx.Module):
+    """Square-root (Ratkowsky) law from predictive microbiology: ``sqrt(rate) = b (T - T_min)``, written relative to
+    the reference temperature so that ``rate(T_ref) = rate_ref``:
+
+        rate(T) = rate_ref * (d(T) / d(T_ref))^2,   d(T) = softplus((T - T_min) / w) * w   (w = 0.5 C)
+
+    ``d`` equals ``T - T_min`` above ``T_min`` and decays smoothly below it, so the rate has a small positive floor
+    instead of turning negative. ``T_min`` has a Gaussian variational posterior with a prior ``N(t_min_c, t_min_sd^2)``;
+    no per-group offsets, so with two training temperatures there are two free clock quantities (``rate_ref``,
+    ``T_min``) instead of the Bayesian Arrhenius clock's curve plus one offset per group. ``sample`` draws ``T_min``.
+    """
+
+    t_min_mean: Array  # q(T_min) mean, Celsius
+    t_min_log_sd: Array
+    log_rate_ref: Array
+    prior_t_min: float = eqx.field(static=True)
+    prior_t_min_sd: float = eqx.field(static=True)
+    t_ref_c: float = eqx.field(static=True)
+
+    def __init__(self, n_groups: int, rate_ref: float = 0.473, t_ref_c: float = 20.0, t_min_c: float = 2.0,
+                 t_min_sd: float = 4.0, **_ignored):  # fmt: skip
+        self.prior_t_min, self.prior_t_min_sd, self.t_ref_c = float(t_min_c), float(t_min_sd), float(t_ref_c)
+        self.t_min_mean = jnp.asarray(t_min_c, jnp.float32)
+        self.t_min_log_sd = jnp.log(jnp.asarray(t_min_sd, jnp.float32))
+        self.log_rate_ref = jnp.log(jnp.asarray(rate_ref, jnp.float32))
+
+    def _kappa(self, t_min: Array, temp_k: Array) -> Array:
+        t_min = jnp.minimum(t_min, self.t_ref_c - 1.0)
+        w = 0.5
+
+        def d(t_c):
+            return jax.nn.softplus((t_c - t_min) / w) * w
+
+        return jnp.exp(self.log_rate_ref) * (d(temp_k - 273.15) / d(self.t_ref_c)) ** 2
+
+    def __call__(self, temp_k: Array, group: Array | None = None) -> Array:
+        return self._kappa(self.t_min_mean, temp_k)
+
+    def sample(self, key: Array, n: int, temp_k: Array, group: Array | None = None) -> Array:
+        t_min = self.t_min_mean + jnp.exp(self.t_min_log_sd) * jax.random.normal(key, (n,))
+        return jax.vmap(lambda tm: self._kappa(tm, temp_k))(t_min)
+
+    def kl(self) -> Array:
+        s0, s = self.prior_t_min_sd, jnp.exp(self.t_min_log_sd)
+        return jnp.log(s0) - self.t_min_log_sd + (s**2 + (self.t_min_mean - self.prior_t_min) ** 2) / (2 * s0**2) - 0.5
+
+
 def make_clock(kind: str, n_groups: int, **kw):
+    if kind == "bayes_ratkowsky":
+        return BayesRatkowskyClock(n_groups, **{k: v for k, v in kw.items() if k not in ("ea_j_mol", "learn_rate_ref")})
     if kind == "arrhenius":
         return ArrheniusClock(**kw)
     if kind == "bayes_arrhenius":

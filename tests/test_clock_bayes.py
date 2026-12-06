@@ -68,3 +68,19 @@ def test_latent_sde_with_bayes_clock(synthetic_items, synthetic_info):
     assert float(jnp.abs(g.clock.ea_log_sd_q)) > 0
     F = np.asarray(model.predict_cdf(b, jax.random.PRNGKey(2)))
     assert (np.diff(F, axis=1) >= -1e-6).all()
+
+
+def test_ratkowsky_clock():
+    """Square-root law sqrt(rate) = b (T - T_min): the reference rate at T_ref, slower when colder, a floor below
+    T_min, uncertainty only in T_min (none at T_ref), and a KL that is zero at the prior."""
+    from ripen.models.clock import BayesRatkowskyClock
+
+    c = BayesRatkowskyClock(n_groups=3, rate_ref=0.4, t_ref_c=20.0, t_min_c=2.0, t_min_sd=4.0)
+    assert abs(float(c.kl())) < 1e-6
+    k = np.asarray(c(jnp.asarray([T10, T20, 274.15]), jnp.asarray([0, 1, 2])))
+    assert np.isclose(k[1], 0.4, rtol=1e-4)
+    assert np.isclose(k[0], 0.4 * ((10 - 2) / (20 - 2)) ** 2, rtol=1e-3)  # (T - Tmin)^2 scaling
+    assert 0 < k[2] < 0.01  # at 1 C, below T_min: a small floor, not zero or negative
+    s = np.log(np.asarray(c.sample(jax.random.PRNGKey(0), 4000, jnp.asarray([T10, T20]), jnp.asarray([0, 0]))))
+    assert s[:, 1].std() < 1e-3 and s[:, 0].std() > 0.1
+    assert isinstance(make_clock("bayes_ratkowsky", 3), BayesRatkowskyClock)
