@@ -88,3 +88,27 @@ def test_predict_all_compiles_once(synthetic_items, synthetic_info):
     for _ in range(3):
         predict_all(model, synthetic_items[:4], synthetic_info, jax.random.PRNGKey(0), n_obs_list=[1])
     assert evaluate.TRACES["predict"] == n0
+
+
+def test_nonfinite_steps_are_skipped(synthetic_items, synthetic_info):
+    """A step whose loss is not finite is skipped (parameters and optimiser state kept); training still converges.
+    Too many in one epoch is still an error."""
+    import equinox as eqx
+    import jax.numpy as jnp
+    import pytest
+
+    class Toy(eqx.Module):
+        w: jax.Array
+        p_nan: float = eqx.field(static=True)
+
+        def loss(self, batch, key):
+            bad = jax.random.bernoulli(key, self.p_nan)
+            return jnp.where(bad, jnp.nan, (self.w - 5.0) ** 2)
+
+    cfg = TrainConfig(epochs=20, batch_size=4, lr=0.3, patience=50)
+    m, _ = train(Toy(jnp.asarray(0.0), 0.15), synthetic_items, [], synthetic_info, cfg, jax.random.PRNGKey(0),
+                 log=lambda *_: None)  # fmt: skip
+    assert abs(float(m.w) - 5.0) < 0.5
+    with pytest.raises(FloatingPointError):
+        train(Toy(jnp.asarray(0.0), 1.0), synthetic_items, [], synthetic_info, cfg, jax.random.PRNGKey(0),
+              log=lambda *_: None)  # fmt: skip

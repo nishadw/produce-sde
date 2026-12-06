@@ -113,11 +113,16 @@ def train(
     for epoch in range(cfg.epochs):
         tot, n = 0.0, 0
         ep_items = random_start(train_items, cfg.random_start_max, rng) if cfg.random_start else train_items
+        n_bad, n_batches = 0, -(-len(ep_items) // cfg.batch_size)
         for batch in _batches(ep_items, info, cfg.batch_size, rng, cfg.n_obs_mode, shuffle=True):
             key, sub = jax.random.split(key)
-            model, opt_state, loss = step(model, opt_state, batch, sub)
-            if not bool(jnp.isfinite(loss)):
-                raise FloatingPointError(f"non-finite loss at epoch {epoch}")
+            new_model, new_state, loss = step(model, opt_state, batch, sub)
+            if not bool(jnp.isfinite(loss)):  # skip the step: keep parameters and optimiser state
+                n_bad += 1
+                if n_bad > max(5, n_batches // 2):  # mostly broken, not an occasional bad batch
+                    raise FloatingPointError(f"non-finite loss on {n_bad} steps at epoch {epoch}")
+                continue
+            model, opt_state = new_model, new_state
             tot += float(loss) * batch.batch_size
             n += batch.batch_size
             n_steps += 1
