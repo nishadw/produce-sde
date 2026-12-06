@@ -150,3 +150,15 @@ def test_photo_evidence_recovers_the_clock_rate():
         assert 0 < i < len(grid) - 1, (g, best[g], "evidence peaks at the grid edge")
         assert abs(best[g] - fitted) / fitted < 0.3, (g, best[g], fitted)
     assert best["T10"] < best["T20"]
+
+
+def test_evidence_and_speed_posterior_ignore_far_censoring(synthetic_items, synthetic_info):
+    """log_evidence and the forecast's posterior over fruit speed condition only on "unspoiled at the last photo".
+    They used to add log P(no spoilage for 10^6 days), clipped at log 1e-20 = -46, which swamped the photos (every
+    fruit got the same inferred temperature) and pushed the speed posterior to the slowest node (2026-12-06)."""
+    b = collate(synthetic_items[:6], synthetic_info, n_obs=3)
+    m = build_model({**PHOTO, "frailty": True, "frailty_sd": 0.5}, synthetic_info, jax.random.PRNGKey(0))
+    ev = np.asarray(m.log_evidence(b, m.rate(b)))
+    assert (ev > -30).all(), ev  # three photos, not a million days of survival
+    b0 = eqx.tree_at(lambda x: x.feat, b, jnp.zeros_like(b.feat))
+    assert not np.allclose(ev, np.asarray(m.log_evidence(b0, m.rate(b0))))  # the photos matter

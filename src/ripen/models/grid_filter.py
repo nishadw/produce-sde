@@ -431,8 +431,10 @@ class GridFilter(eqx.Module):
 
     def _forecast_one_clock(self, ops, S, kappa, batch, stage):
         """``[B, H+1]`` CDF of days-left for one clock draw, frailty nodes weighted by their posterior."""
+        # condition only on "unspoiled at the last visible photo" (lo = t_now, right-censored): a far-future lo added
+        # log P(survive ~1e6 days) ~ -46 to every node, which pushed the speed posterior to the slowest node
         far = jnp.full_like(kappa, 1e6)
-        logz, live = self._filter_nodes(ops, kappa, stage, batch, far, far, jnp.ones_like(kappa, bool))
+        logz, live = self._filter_nodes(ops, kappa, stage, batch, batch.t_now, far, jnp.ones_like(kappa, bool))
         rho, logw = self.frailty_nodes()
         post = jax.nn.softmax(logz + logw[:, None], axis=0)  # [J, B]: posterior over the fruit's speed
         h = jnp.arange(self.horizon + 1, dtype=jnp.float32)
@@ -456,13 +458,14 @@ class GridFilter(eqx.Module):
         return jnp.mean(F, axis=0)
 
     def log_evidence(self, batch: Batch, kappa: Array) -> Array:
-        """``[B]`` log p(visible photos | clock rate ``kappa``), the fruit's speed integrated out. No labels, no
-        censoring: what an app knows from its photos. Inverted over temperature by the temperature-inference study."""
+        """``[B]`` log p(visible photos, unspoiled at the last one | clock rate ``kappa``), the fruit's speed integrated
+        out. No labels: what an app knows from its photos. Inverted over temperature by the temperature-inference
+        study."""
         r_grid, pows, _, _ = self.operators()
         ops = (r_grid, pows, self.stage_emission(r_grid))
-        far = jnp.full_like(kappa, 1e6)
+        far = jnp.full_like(kappa, 1e6)  # unspoiled at the last photo: lo = t_now
         logz, _ = self._filter_nodes(
-            ops, kappa, jnp.zeros_like(batch.stage), batch, far, far, jnp.ones_like(kappa, bool)
+            ops, kappa, jnp.zeros_like(batch.stage), batch, batch.t_now, far, jnp.ones_like(kappa, bool)
         )
         _, logw = self.frailty_nodes()
         return jax.nn.logsumexp(logz + logw[:, None], axis=0)
