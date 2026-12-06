@@ -1,6 +1,6 @@
 # Mango follow-ups (2026-12-06)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-06_mango-followups/` · **Run:** `bash run_umiacs.sh exp mango-followups main`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-06_mango-followups/` · **Run:** `bash run_umiacs.sh exp mango-followups main`
 
 ## Question
 Does the multimodal training gain come from firmness or the microwave, and does it survive when the fruit's age is hidden?
@@ -28,3 +28,4 @@ known-age reference. Two runs were missing: photo + firmness without the microwa
 
 ## Log
 - 2026-12-06: planned.
+- 2026-12-06: done; see report.md.

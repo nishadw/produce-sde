@@ -1,6 +1,6 @@
 # Physics as data (2026-12-06)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-06_physics-as-data/` · **Run:** `bash run_umiacs.sh exp physics-as-data main`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-06_physics-as-data/` · **Run:** `bash run_umiacs.sh exp physics-as-data main`
 
 ## Question
 Does a black-box transformer trained on Arrhenius-warped sequences extrapolate to cold storage as well as the physics
@@ -30,3 +30,4 @@ appear in the calibration data, which a held-out temperature never does.
 ## Log
 - 2026-12-06: planned.
 - 2026-12-06: first run (jobs 8766866-8766875) superseded: training loss 800-1200 for `tf_aug`. Cause: a bug in `interval_log_prob_from_logits` (all discrete-survival models): a spoilage window ending past the 45-day horizon excluded the "after H" bin, so its probability was zero. Warped cold copies stretch times ~3.3x and often cross the horizon. Fixed (test: `test_interval_beyond_horizon_uses_the_after_bin`); both arms rerun. Earlier transformer results are barely affected (windows past 45 days are rare in the real data) and were not rerun.
+- 2026-12-06: done; see report.md.

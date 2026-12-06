@@ -1,6 +1,6 @@
 # Clock law (2026-12-06)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-06_clock-law/` · **Run:** `bash run_umiacs.sh exp clock-law main`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-06_clock-law/` · **Run:** `bash run_umiacs.sh exp clock-law main`
 
 ## Question
 Does a clock with fewer free parameters (Arrhenius without group offsets, or the Ratkowsky square-root law) fix the grid
@@ -27,3 +27,4 @@ transformer in-distribution and best at 10 °C (2.05, coverage 0.98) but collaps
 ## Log
 - 2026-12-06: planned.
 - 2026-12-06: four runs (`arr_nooff` T20; `ratkowsky` E1, T20, ambient) crashed on a non-finite loss in some seeds, which also stopped their remaining seeds. The trainer now skips a non-finite step (keeping parameters and optimiser state) and fails only if more than half of an epoch's steps are non-finite (test: `test_nonfinite_steps_are_skipped`); the four runs reran with every seed.
+- 2026-12-06: done; see report.md.

@@ -1,6 +1,6 @@
 # Rate features (2026-12-06)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-06_rate-features/` · **Run:** `bash run_umiacs.sh exp rate-features main`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-06_rate-features/` · **Run:** `bash run_umiacs.sh exp rate-features main`
 
 ## Question
 Do photo features trained to see ripening rate (pair-trained encoder) or calibrated colour beat ResNet features,
@@ -31,3 +31,4 @@ temperature inference (`scripts/run/infer_temperature.py`) on the `E1` models.
 ## Log
 - 2026-12-06: planned.
 - 2026-12-06: **bug fixed** (`GridFilter._forecast_one_clock`, `log_evidence`): both conditioned on surviving to day 10^6 instead of "unspoiled at the last photo", adding log 1e-20 ≈ −46 to every per-fruit-speed node. The speed posterior in forecasts was pushed to the slowest node, and the photo evidence for temperature was swamped (every fruit got the same inferred temperature). Models with per-fruit speed (`gf_full`, one-photo `_full`) and every temperature inference were rerun; models without it have one node and were unaffected.
+- 2026-12-06: done; see report.md.

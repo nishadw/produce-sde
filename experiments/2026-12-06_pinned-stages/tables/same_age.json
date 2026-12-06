@@ -1,0 +1,22 @@
+{
+  "pin_bayes__E1": {
+    "same_age_cindex": 0.5076486358618515,
+    "sd": 0.008131311134834694,
+    "seeds": 3
+  },
+  "pin_ratkowsky__E1": {
+    "same_age_cindex": null,
+    "sd": null,
+    "seeds": 0
+  },
+  "gf_bayes__E1": {
+    "same_age_cindex": 0.5026283972033854,
+    "sd": 0.0279084794366696,
+    "seeds": 3
+  },
+  "transformer__E1": {
+    "same_age_cindex": 0.6340482573726542,
+    "sd": 0.021278916776433215,
+    "seeds": 3
+  }
+}

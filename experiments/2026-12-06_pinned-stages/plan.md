@@ -1,6 +1,6 @@
 # Pinned stages (2026-12-06)
 
-**Status:** planned · **Outputs:** `outputs/2026-12-06_pinned-stages/` · **Run:** `bash run_umiacs.sh exp pinned-stages main`
+**Status:** done ([report](report.md)) · **Outputs:** `outputs/2026-12-06_pinned-stages/` · **Run:** `bash run_umiacs.sh exp pinned-stages main`
 
 ## Question
 Once the grid filter's stage thresholds are pinned so photos can move the ripeness estimate, do photos start to matter:
@@ -30,3 +30,4 @@ Plus same-age C-index and temperature inference (starts 0 and 2, gaps 2/4/8) on 
 
 ## Log
 - 2026-12-06: planned.
+- 2026-12-06: done; see report.md.
