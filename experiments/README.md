@@ -51,6 +51,7 @@ folders listed. Plain-language Word reports are built by `scripts/reports/` into
 | 2026-12-06 | [rate-features](2026-12-06_rate-features/plan.md) | planned | Do photo features trained to see ripening rate (pair-trained encoder) or calibrated colour beat ResNet features, especially at ranking same-age fruit and inferring temperature? | — | `outputs/2026-12-06_rate-features/` |
 | 2026-12-06 | [physics-as-data](2026-12-06_physics-as-data/plan.md) | planned | Does a black-box transformer trained on Arrhenius-warped sequences extrapolate to cold storage as well as the physics model? | — | `outputs/2026-12-06_physics-as-data/` |
 | 2026-12-06 | [mango-followups](2026-12-06_mango-followups/plan.md) | planned | Does the multimodal training gain come from firmness or the microwave, and does it survive when the fruit's age is hidden? | — | `outputs/2026-12-06_mango-followups/` |
+| 2026-12-06 | [pinned-stages](2026-12-06_pinned-stages/plan.md) | planned | Once the grid filter's stage thresholds are pinned so photos can move the ripeness estimate, do photos start to matter: better forecasts, same-age ranking, temperature inference? | — | `outputs/2026-12-06_pinned-stages/` |
 <!-- new-exp: rows are added above this line -->
 
 ## Before the studies
