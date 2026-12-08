@@ -1,0 +1,25 @@
+\begin{table}[t]
+\centering
+\caption{Avocado forecasts (CRPS in days, lower is better; 80\% interval coverage in \% in brackets, target 80).
+In-distribution scores are recalibrated on validation fruit; held-out scores are raw. Mean of 5 seeds.
+$^\dagger$Reads expert stage labels at test time; all other models see photos only.
+$^\ddagger$2--5 of 5 seeds finished (numerical instability, \S\ref{sec:limits}).}
+\label{tab:main}
+\small
+\begin{tabular}{lcccc}
+\toprule
+& & \multicolumn{3}{c}{Held-out storage temperature} \\
+\cmidrule(lr){3-5}
+Model & In-dist. & 10\,\textdegree C & 20\,\textdegree C & Ambient \\
+\midrule
+Transformer & 0.74 & 7.36 (16) & 0.54 (95) & 0.71 (84) \\
+Transformer + Arrhenius-warped data & 0.95 & 7.02 (12) & 0.60 (93) & 0.61 (92) \\
+Wiener degradation process$^\dagger$ & 1.24 & 2.20 (74) & 0.78 (94) & 0.93 (92) \\
+Latent SDE (ELBO) & 0.91 & 4.19 (13) & 0.52 (97) & 1.15 (67) \\
+Grid filter, point Arrhenius clock & 0.95 & 7.92 (5) & 1.04 (33) & 1.02 (81) \\
+Grid filter, Bayesian Arrhenius + offsets & 0.83 & 2.05 (98) & 3.76 (41) & 5.38 (18) \\
+Grid filter, Bayesian Arrhenius, no offsets & 0.99 & 6.23 (9) & 0.74 (96) & 1.09 (82) \\
+Grid filter, Ratkowsky law$^\ddagger$ & 0.84 & 2.94 (35) & 0.78 (69) & 0.82 (87) \\
+\bottomrule
+\end{tabular}
+\end{table}
