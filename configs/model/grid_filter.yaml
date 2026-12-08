@@ -40,3 +40,4 @@ emission_floor: 0.0001
 image_emission: always
 emission: stage            # stage (photo -> soft stage mixture) | continuous (photo -> Gaussian on R)
 modalities: null           # feature blocks [[kind, dim], ...] (kinds net / skip / scalar); null: one photo block
+emission_sd_max: null      # cap on a continuous emission's spread in stage units (null: no cap)

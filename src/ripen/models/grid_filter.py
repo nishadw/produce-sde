@@ -130,6 +130,7 @@ class GridFilter(eqx.Module):
     image_emission: str = eqx.field(static=True)
     emission_kind: str = eqx.field(static=True)  # "stage" (soft stage mixture) | "continuous" (Gaussian on R)
     modalities: tuple | None = eqx.field(static=True)  # ((kind, dim), ...) feature blocks; None: one photo block
+    emission_sd_max: float | None = eqx.field(static=True)  # cap on a continuous emission's spread (None: no cap)
     frailty: bool = eqx.field(static=True)
     n_frailty_nodes: int = eqx.field(static=True)
     n_clock_samples: int = eqx.field(static=True)
@@ -174,6 +175,7 @@ class GridFilter(eqx.Module):
         image_emission: str = "always",
         emission: str = "stage",
         modalities: list | None = None,
+        emission_sd_max: float | None = None,
         frailty: bool = False,
         frailty_sd: float = 0.2,
         n_frailty_nodes: int = 7,
@@ -221,6 +223,7 @@ class GridFilter(eqx.Module):
         self.head = OrdinalHead(fixed=fixed_thresholds, link_scale=link_scale, learn_scale=learn_link_scale)
         self.clock = make_clock(clock, n_groups, **(clock_kwargs or {}))
         self.emission_kind = emission
+        self.emission_sd_max = None if emission_sd_max is None else float(emission_sd_max)
         self.modalities = None if modalities is None else tuple((str(k), int(d)) for k, d in modalities)
         self.mod_nets, self.mod_scalar = None, None
         if use_images and emission == "stage":
@@ -314,7 +317,9 @@ class GridFilter(eqx.Module):
     def net_params(self, j: int, x: Array) -> tuple[Array, Array]:
         """Continuous emission of net block ``j``: the (mu, sigma) on R its features point to."""
         out = self.mod_nets[j](x)
-        return out[0], 0.05 + jax.nn.softplus(out[1])
+        if self.emission_sd_max is None:
+            return out[0], 0.05 + jax.nn.softplus(out[1])
+        return out[0], 0.05 + (self.emission_sd_max - 0.05) * jax.nn.sigmoid(out[1])
 
     def scalar_emission(self, j: int, x: Array, r: Array) -> Array:
         """Scalar block ``j`` (e.g. firmness): log x ~ N(a - b r, s^2), b > 0, as a function of r (max 1)."""

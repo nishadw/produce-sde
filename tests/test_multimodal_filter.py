@@ -82,3 +82,12 @@ def test_legacy_photo_only_continuous(synthetic_items, synthetic_info):
     loss = m.loss(collate(synthetic_items[:6], synthetic_info, n_obs="random", rng=np.random.default_rng(0)),
                   jax.random.PRNGKey(1))  # fmt: skip
     assert np.isfinite(float(loss))
+
+
+def test_emission_sd_cap():
+    """emission_sd_max bounds how vague a photo may be about ripeness: with the cap the emission spread stays in
+    (0.05, cap] whatever the network outputs (without it the filter learned to make photos uninformative)."""
+    m, _ = _model(emission_sd_max=1.0)
+    big = eqx.tree_at(lambda mm: mm.mod_nets[0].layers[-1].bias, m, m.mod_nets[0].layers[-1].bias + 50.0)
+    _, sd = big.net_params(0, jnp.ones(3))
+    assert 0.05 < float(sd) <= 1.0 + 1e-6
