@@ -173,11 +173,92 @@ class BayesRatkowskyClock(eqx.Module):
         return jnp.log(s0) - self.t_min_log_sd + (s**2 + (self.t_min_mean - self.prior_t_min) ** 2) / (2 * s0**2) - 0.5
 
 
+class BayesMMRTClock(eqx.Module):
+    """Curved Arrhenius plot from macromolecular rate theory (MMRT; Hobbs et al. 2013): transition-state (Eyring)
+    kinetics with an activation heat capacity ``dCp``, so activation enthalpy and entropy change with temperature:
+
+        ln k(T) = ln k_ref + ln(T/T0) - Ea/R (1/T - 1/T0) + dCp/R (ln(T/T0) + T0/T - 1) + delta_g
+
+    The ``dCp`` term is ``~ dCp/R (dT/T0)^2 / 2`` near ``T0``: one physically meaningful curvature parameter. Enzyme
+    rates have ``dCp < 0`` (an optimum temperature). ``log Ea``, ``dCp`` and the group offsets ``delta_g`` have Gaussian
+    variational posteriors with priors as for :class:`BayesArrheniusClock` plus ``dCp ~ N(dcp_j_mol_k, dcp_sd^2)``.
+    """
+
+    ea_log_mean: Array
+    ea_log_sd_q: Array
+    dcp_mean: Array  # q(dCp) mean, J/mol/K
+    dcp_log_sd: Array
+    group_mean: Array
+    group_log_sd: Array
+    log_rate_ref: Array
+    prior_log_ea: float = eqx.field(static=True)
+    prior_ea_sd: float = eqx.field(static=True)
+    prior_dcp: float = eqx.field(static=True)
+    prior_dcp_sd: float = eqx.field(static=True)
+    group_sd: float = eqx.field(static=True)
+    t_ref_k: float = eqx.field(static=True)
+
+    def __init__(
+        self,
+        n_groups: int,
+        ea_j_mol: float = 50_000.0,
+        rate_ref: float = 0.473,
+        t_ref_c: float = 20.0,
+        ea_log_sd: float = 0.35,
+        group_sd: float = 0.3,
+        dcp_j_mol_k: float = 0.0,
+        dcp_sd: float = 4000.0,
+    ):
+        self.prior_log_ea, self.prior_ea_sd, self.group_sd = float(jnp.log(ea_j_mol)), float(ea_log_sd), float(group_sd)
+        self.prior_dcp, self.prior_dcp_sd = float(dcp_j_mol_k), float(dcp_sd)
+        self.ea_log_mean = jnp.asarray(self.prior_log_ea, jnp.float32)
+        self.ea_log_sd_q = jnp.log(jnp.asarray(ea_log_sd, jnp.float32))
+        self.dcp_mean = jnp.asarray(dcp_j_mol_k, jnp.float32)
+        self.dcp_log_sd = jnp.log(jnp.asarray(dcp_sd, jnp.float32))
+        self.group_mean = jnp.zeros((n_groups,), jnp.float32)
+        self.group_log_sd = jnp.full((n_groups,), jnp.log(group_sd), jnp.float32)
+        self.log_rate_ref = jnp.log(jnp.asarray(rate_ref, jnp.float32))
+        self.t_ref_k = t_ref_c + 273.15
+
+    def _kappa(self, log_ea: Array, dcp: Array, delta: Array, temp_k: Array) -> Array:
+        t0, t = self.t_ref_k, temp_k
+        log_k = (
+            self.log_rate_ref
+            + jnp.log(t / t0)
+            - jnp.exp(log_ea) / R_GAS * (1.0 / t - 1.0 / t0)
+            + dcp / R_GAS * (jnp.log(t / t0) + t0 / t - 1.0)
+            + delta
+        )
+        return jnp.exp(log_k)
+
+    def __call__(self, temp_k: Array, group: Array) -> Array:
+        return self._kappa(self.ea_log_mean, self.dcp_mean, self.group_mean[group], temp_k)
+
+    def sample(self, key: Array, n: int, temp_k: Array, group: Array) -> Array:
+        k1, k2, k3 = jax.random.split(key, 3)
+        log_ea = self.ea_log_mean + jnp.exp(self.ea_log_sd_q) * jax.random.normal(k1, (n,))
+        dcp = self.dcp_mean + jnp.exp(self.dcp_log_sd) * jax.random.normal(k3, (n,))
+        delta = self.group_mean + jnp.exp(self.group_log_sd) * jax.random.normal(k2, (n, self.group_mean.shape[0]))
+        return jax.vmap(lambda le, c, d: self._kappa(le, c, d[group], temp_k))(log_ea, dcp, delta)
+
+    def kl(self) -> Array:
+        def kl_normal(m, log_s, m0, s0):
+            return jnp.sum(jnp.log(s0) - log_s + (jnp.exp(2 * log_s) + (m - m0) ** 2) / (2 * s0**2) - 0.5)
+
+        return (
+            kl_normal(self.ea_log_mean, self.ea_log_sd_q, self.prior_log_ea, self.prior_ea_sd)
+            + kl_normal(self.dcp_mean, self.dcp_log_sd, self.prior_dcp, self.prior_dcp_sd)
+            + kl_normal(self.group_mean, self.group_log_sd, 0.0, self.group_sd)
+        )
+
+
 def make_clock(kind: str, n_groups: int, **kw):
     if kind == "bayes_ratkowsky":
         return BayesRatkowskyClock(n_groups, **{k: v for k, v in kw.items() if k not in ("ea_j_mol", "learn_rate_ref")})
     if kind == "arrhenius":
         return ArrheniusClock(**kw)
+    if kind == "bayes_mmrt":
+        return BayesMMRTClock(n_groups, **{k: v for k, v in kw.items() if k != "learn_rate_ref"})
     if kind == "bayes_arrhenius":
         return BayesArrheniusClock(n_groups, **{k: v for k, v in kw.items() if k != "learn_rate_ref"})
     if kind == "group":  # clock_kwargs are written for the Arrhenius clock; only init_rate applies here

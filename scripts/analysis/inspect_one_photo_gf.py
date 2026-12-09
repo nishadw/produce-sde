@@ -18,7 +18,7 @@ from omegaconf import OmegaConf
 from ripen.data.collate import DatasetInfo, collate
 from ripen.data.schema import one_photo
 from ripen.models import build_model
-from ripen.pipeline import load_items, select, splits_for
+from ripen.pipeline import load_items, run_feature_transform, select, splits_for
 from ripen.train import load_model
 
 
@@ -31,11 +31,12 @@ def main() -> None:
         mcfg["clock_kl_scale"] = 0.003
     m = load_model(build_model(mcfg, info, jax.random.PRNGKey(0)), run / "model.eqx")
     items = load_items(cfg.data)  # type: ignore[arg-type]
+    items = run_feature_transform(run, items)  # the run's photo PCA, if it has one
     te = one_photo(select(items, splits_for(cfg, items)["test"]), hide_stages=True, keep_storage=True)[:400]  # type: ignore[arg-type]
     b = collate(te, info, n_obs="all")
     q = jax.nn.softmax(jax.vmap(jax.vmap(m.soft_stage_logits))(b.feat), -1)[:, 0]  # [B, K]
     r_grid, pows, _, _ = m.operators()
-    ops = (r_grid, pows, m.stage_emission(r_grid))
+    ops = m.filter_ops(r_grid, pows)
     far = jnp.full((b.batch_size,), 1e6)
     _, live = m._filter_nodes(ops, m.rate(b), jnp.zeros_like(b.stage), b, far, far, jnp.ones_like(far, bool))
     r_mean = np.asarray(jnp.einsum("bn,n->b", live[0], r_grid))

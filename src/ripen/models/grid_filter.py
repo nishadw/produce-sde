@@ -105,6 +105,9 @@ class GridFilter(eqx.Module):
     visit_enc: VisitEncoder | None
     mod_nets: list | None  # continuous emissions: one MLP per "net" block, features -> (mu, raw sigma) on R
     mod_scalar: Array | None  # [n_scalar, 3]: (a, log b, log s) of log x ~ N(a - b R, s^2) per "scalar" block
+    gen_ab: Array | None  # generative photo emission: [2, D] (a, b) of the mean a + b R + f(R)
+    gen_net: eqx.nn.MLP | None  # f(R): R -> D, the nonlinear part of the photo's predicted features
+    gen_logsd: Array | None  # [D] log spread of each (whitened) feature around its prediction
     z0_mean: Array
     z0_logstd: Array
     log_frailty_sd: Array
@@ -128,7 +131,7 @@ class GridFilter(eqx.Module):
     pde_steps: int = eqx.field(static=True)
     emission_floor: float = eqx.field(static=True)
     image_emission: str = eqx.field(static=True)
-    emission_kind: str = eqx.field(static=True)  # "stage" (soft stage mixture) | "continuous" (Gaussian on R)
+    emission_kind: str = eqx.field(static=True)  # "stage" | "continuous" (Gaussian on R) | "generative" (p(x | R))
     modalities: tuple | None = eqx.field(static=True)  # ((kind, dim), ...) feature blocks; None: one photo block
     emission_sd_max: float | None = eqx.field(static=True)  # cap on a continuous emission's spread (None: no cap)
     frailty: bool = eqx.field(static=True)
@@ -186,7 +189,7 @@ class GridFilter(eqx.Module):
             raise ValueError("need images or stages")
         if image_emission not in ("always", "unlabelled_only"):
             raise ValueError(image_emission)
-        if emission not in ("stage", "continuous"):
+        if emission not in ("stage", "continuous", "generative"):
             raise ValueError(emission)
         if modalities is not None and emission != "continuous":
             raise ValueError("feature blocks (modalities) need emission='continuous'")
@@ -243,6 +246,14 @@ class GridFilter(eqx.Module):
                 self.mod_scalar = jnp.tile(
                     jnp.asarray([[jnp.log(10.0), jnp.log(0.5), jnp.log(0.5)]], jnp.float32), (n_sc, 1)
                 )
+        self.gen_ab, self.gen_net, self.gen_logsd = None, None, None
+        if use_images and emission == "generative":  # x ~ N(a + b R + f(R), diag s^2) on whitened PCA features
+            kg = jax.random.split(ks[3], 2)
+            self.gen_ab = jnp.stack([jnp.zeros(feat_dim), 0.1 * jax.random.normal(kg[0], (feat_dim,))])
+            self.gen_net = eqx.nn.MLP(1, feat_dim, width, 1, activation=tanh, key=kg[1])
+            w_last = 0.1 * self.gen_net.layers[-1].weight  # start near the linear part a + b R
+            self.gen_net = eqx.tree_at(lambda m: m.layers[-1].weight, self.gen_net, w_last)
+            self.gen_logsd = jnp.zeros(feat_dim)
         self.z0_mean = jnp.asarray(z0_mean, jnp.float32)
         self.z0_logstd = jnp.log(jnp.asarray(z0_std, jnp.float32))
 
@@ -321,19 +332,54 @@ class GridFilter(eqx.Module):
             return out[0], 0.05 + jax.nn.softplus(out[1])
         return out[0], 0.05 + (self.emission_sd_max - 0.05) * jax.nn.sigmoid(out[1])
 
+    def photo_mean(self, r: Array) -> Array:
+        """``[len(r), D]``: the photo features the generative emission predicts at ripeness ``r``."""
+        assert self.gen_ab is not None and self.gen_net is not None, "photo_mean needs emission='generative'"
+        a, b = self.gen_ab
+        net = self.gen_net
+        f = jax.vmap(lambda ri: net(ri[None]))(r)
+        return a[None] + b[None] * r[:, None] + f
+
+    def photo_sd(self) -> Array:
+        assert self.gen_logsd is not None, "photo_sd needs emission='generative'"
+        return 0.05 + jnp.exp(self.gen_logsd)
+
+    def photo_logpdf(self, x: Array, r: Array, mean: Array | None = None) -> Array:
+        """``[len(r)]``: log N(x; photo_mean(r), diag sd^2), a normalised density of the photo features ``x``."""
+        m = self.photo_mean(r) if mean is None else mean
+        sd = self.photo_sd()
+        z = (x[None] - m) / sd[None]
+        return -0.5 * jnp.sum(z**2, axis=-1) - jnp.sum(jnp.log(sd)) - 0.5 * x.shape[-1] * jnp.log(2 * jnp.pi)
+
     def scalar_emission(self, j: int, x: Array, r: Array) -> Array:
         """Scalar block ``j`` (e.g. firmness): log x ~ N(a - b r, s^2), b > 0, as a function of r (max 1)."""
         a, log_b, log_s = self.mod_scalar[j]
         y = jnp.log(jnp.maximum(x, 1e-6))
         return jnp.exp(-0.5 * ((y - (a - jnp.exp(log_b) * r)) / jnp.exp(log_s)) ** 2)
 
+    def filter_ops(self, r_grid: Array, pows: Array) -> tuple:
+        """What the filter needs besides the data: ``(r_grid, pows, P(stage | r), predicted photo means or None)``."""
+        gen_mean = self.photo_mean(r_grid) if (self.use_images and self.emission_kind == "generative") else None
+        return r_grid, pows, self.stage_emission(r_grid), gen_mean
+
     def visit_emission(self, r_grid: Array, e_stage: Array, stage: Array, feat: Array, alive: Array,
-                       dead: Array) -> Array:  # fmt: skip
-        """Emission vector over the grid for one visit (stage 0 = unlabelled or hidden)."""
+                       dead: Array, gen_mean: Array | None = None) -> tuple[Array, Array]:  # fmt: skip
+        """``(emission vector over the grid, log scale)`` for one visit (stage 0 = unlabelled or hidden).
+
+        The true emission is ``e * exp(log scale)``: a generative photo density is carried in log space and rescaled
+        to a maximum of 1, and its scale is added back to the log-likelihood by the filter."""
         n = e_stage.shape[1]
         e = jnp.ones(n)
+        log_c = jnp.zeros(())
         e = jnp.where(stage > 0, e_stage[jnp.clip(stage - 1, 0, N_STAGES - 1)], e)
-        if self.use_images and self.emission_kind == "continuous":
+        if self.use_images and self.emission_kind == "generative":
+            present = jnp.any(feat != 0)
+            lp = self.photo_logpdf(feat, r_grid, gen_mean)
+            lp = lp.at[-1].set(lp[-2])  # the cemetery looks like the boundary
+            c = jnp.max(lp)
+            e = jnp.where(present, e * jnp.exp(lp - c), e)
+            log_c = jnp.where(present, c, 0.0)
+        elif self.use_images and self.emission_kind == "continuous":
             for kind, start, dim, j in self.blocks():
                 if kind == "skip":
                     continue
@@ -352,10 +398,11 @@ class GridFilter(eqx.Module):
         cem = jnp.zeros(n).at[-1].set(1.0)
         e = e + self.emission_floor  # label / photo noise floor: no visit can zero the whole density on its own
         e = jnp.where(alive, e * (1.0 - cem), e)
-        return jnp.where(dead, e * cem, e)
+        return jnp.where(dead, e * cem, e), log_c
 
     # ----- one item, one clock ---------------------------------------------------------------------------------
-    def _filter(self, r_grid, pows, e_stage, kappa, t, stage, feat, visible, spoil_lo, spoil_hi, right_censored):
+    def _filter(self, r_grid, pows, e_stage, gen_mean, kappa, t, stage, feat, visible, spoil_lo, spoil_hi,
+                right_censored):  # fmt: skip
         """Returns ``(log-likelihood, filtered live density at the last visible visit)``."""
         p0 = self.initial_density(r_grid).astype(pows.dtype)
         t = t.astype(pows.dtype)
@@ -368,13 +415,14 @@ class GridFilter(eqx.Module):
             x = kappa * jnp.clip(tk - t_prev, 0.0, None) / self.ds
             x = jnp.where(dead & (x < 1.0), 1.0, x)  # a spoiled visit needs at least one step of killing
             p_prop = propagate_time(pows, p, x)
-            p_new = p_prop * self.visit_emission(r_grid, e_stage, sk, fk, alive, dead)
+            e, log_c = self.visit_emission(r_grid, e_stage, sk, fk, alive, dead, gen_mean)
+            p_new = p_prop * e
             z = jnp.sum(p_new)
             ok = z > 1e-20  # total collapse: keep the density, pay the floor
             p_new = jnp.where(ok, p_new / jnp.where(ok, z, 1.0), p_prop)
             return (
                 jnp.where(vis, p_new, p),
-                jnp.where(vis, logz + jnp.log(jnp.where(ok, z, 1e-20)), logz),
+                jnp.where(vis, logz + jnp.log(jnp.where(ok, z, 1e-20)) + log_c, logz),
                 jnp.where(vis, tk, t_prev),
             ), None
 
@@ -393,21 +441,23 @@ class GridFilter(eqx.Module):
 
     def _filter_nodes(self, ops, kappa, stage, batch, lo, hi, rc):
         """Every item under every frailty node: ``(log-lik [J, B], live densities [J, B, N])``."""
-        r_grid, pows, e_stage = ops
+        r_grid, pows, e_stage, gen_mean = ops
         rho, _ = self.frailty_nodes()
 
         def one_node(r):
             ka = jnp.clip(kappa * jnp.exp(r), 1e-3, self.kappa_max)
-            return jax.vmap(lambda k, t, s, f, v, a, b, c: self._filter(r_grid, pows, e_stage, k, t, s, f, v, a, b, c))(
-                ka, batch.t, stage, batch.feat, batch.visible, lo, hi, rc
-            )
+
+            def one(k, t, s, f, v, a, b, c):
+                return self._filter(r_grid, pows, e_stage, gen_mean, k, t, s, f, v, a, b, c)
+
+            return jax.vmap(one)(ka, batch.t, stage, batch.feat, batch.visible, lo, hi, rc)
 
         return jax.vmap(one_node)(rho)
 
     # ----- interface -------------------------------------------------------------------------------------------
     def loss(self, batch: Batch, key: Array) -> Array:
         r_grid, pows, _, _ = self.operators()
-        ops = (r_grid, pows, self.stage_emission(r_grid))
+        ops = self.filter_ops(r_grid, pows)
         kappa = self.rates(batch, key, 1)[0]
         stage = batch.stage if self.use_stages else jnp.zeros_like(batch.stage)
         ll, _ = self._filter_nodes(ops, kappa, stage, batch, batch.spoil_lo, batch.spoil_hi, batch.right_censored)
@@ -423,7 +473,7 @@ class GridFilter(eqx.Module):
             lab = batch.visible & (batch.stage > 0) & present
             ce = -self.head.log_prob(mu, batch.stage)
             loss = loss + self.aux_stage_weight * jnp.sum(jnp.where(lab, ce, 0.0)) / jnp.maximum(jnp.sum(lab), 1)
-        elif self.use_images and self.aux_stage_weight > 0:  # labels teach the photo emission; never filtered on
+        elif self.use_images and self.aux_stage_weight > 0 and self.emission_kind == "stage":  # labels teach q(x)
             logits = jax.vmap(jax.vmap(self.soft_stage_logits))(batch.feat)  # [B, V, K]
             lab = batch.visible & (batch.stage > 0)
             ce = -jnp.take_along_axis(
@@ -455,7 +505,7 @@ class GridFilter(eqx.Module):
     def predict_cdf(self, batch: Batch, key: Array) -> Array:
         """Forecast from the visible prefix only (no censoring information); labels only if ``stages_at_test``."""
         r_grid, pows, S, _ = self.operators()
-        ops = (r_grid, pows, self.stage_emission(r_grid))
+        ops = self.filter_ops(r_grid, pows)
         stage = batch.stage if (self.use_stages and self.stages_at_test) else jnp.zeros_like(batch.stage)
         n = self.n_clock_samples if hasattr(self.clock, "sample") else 1
         kap = self.rates(batch, key, n)
@@ -467,7 +517,7 @@ class GridFilter(eqx.Module):
         out. No labels: what an app knows from its photos. Inverted over temperature by the temperature-inference
         study."""
         r_grid, pows, _, _ = self.operators()
-        ops = (r_grid, pows, self.stage_emission(r_grid))
+        ops = self.filter_ops(r_grid, pows)
         far = jnp.full_like(kappa, 1e6)  # unspoiled at the last photo: lo = t_now
         logz, _ = self._filter_nodes(
             ops, kappa, jnp.zeros_like(batch.stage), batch, batch.t_now, far, jnp.ones_like(kappa, bool)

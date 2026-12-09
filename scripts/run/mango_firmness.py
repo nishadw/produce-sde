@@ -108,7 +108,7 @@ def folds(items: list[Item], k: int = 6, seed: int = 0) -> list[int]:
 def posterior_mean_r(model, items: list[Item], info) -> np.ndarray:
     """``E[r | visible photos]`` at each item's last photo, speed integrated out; no labels, no censoring."""
     r_grid, pows, _, _ = model.operators()
-    ops = (r_grid, pows, model.stage_emission(r_grid))
+    ops = model.filter_ops(r_grid, pows)
     b = collate(items, info, n_obs="all")
     kappa = model.rate(b)
     far = jnp.full_like(kappa, 1e6)

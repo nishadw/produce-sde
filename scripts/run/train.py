@@ -24,8 +24,10 @@ from ripen.pipeline import (
     model_cfg_dict,
     n_obs_ablation,
     real_test_items,
+    run_feature_transform,
     select,
     splits_for,
+    whiten_features,
 )
 from ripen.train import TrainConfig, train
 
@@ -37,8 +39,11 @@ def main(cfg: DictConfig) -> None:
     OmegaConf.save(cfg, out / "config.yaml")
     items = load_items(cfg.data)
     sp = splits_for(cfg, items)
+    items = whiten_features(cfg, items, sp["train"], out)  # feature_pca = k: fit on training fruit only
     tr, va, te = select(items, sp["train"]), select(items, sp["val"]), select(items, sp["test"])
     te_real = real_test_items(cfg, sp["test"])  # half-synthetic data: the test fruit's real visits too
+    if te_real is not None and cfg.get("feature_pca"):
+        te_real = run_feature_transform(out, te_real)
     if cfg.data.get("eval_all_starts"):
         smax = float(cfg.train.get("random_start_max", 6.0))
         te = all_starts(te, smax)

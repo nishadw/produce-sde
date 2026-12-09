@@ -84,3 +84,39 @@ def test_ratkowsky_clock():
     s = np.log(np.asarray(c.sample(jax.random.PRNGKey(0), 4000, jnp.asarray([T10, T20]), jnp.asarray([0, 0]))))
     assert s[:, 1].std() < 1e-3 and s[:, 0].std() > 0.1
     assert isinstance(make_clock("bayes_ratkowsky", 3), BayesRatkowskyClock)
+
+
+def test_mmrt_clock():
+    """Macromolecular rate theory (Hobbs et al. 2013): Eyring with an activation heat capacity dCp curves the
+    Arrhenius plot, ln k = ln k_ref + ln(T/T0) - Ea/R (1/T - 1/T0) + dCp/R (ln(T/T0) + T0/T - 1). With dCp = 0 it is
+    the Eyring-Arrhenius clock; a negative dCp slows the rate at both colder and warmer temperatures than T0."""
+    from ripen.models.clock import BayesMMRTClock
+
+    c = BayesMMRTClock(n_groups=2, ea_j_mol=50_000.0, rate_ref=0.4, dcp_sd=4000.0, group_sd=1e-4)
+    assert abs(float(c.kl())) < 1e-6
+    temps, g = jnp.asarray([T10, T20, 303.15]), jnp.asarray([0, 0, 0])
+    k0 = np.asarray(c(temps, g))
+    assert np.isclose(k0[1], 0.4, rtol=1e-5)  # the reference rate at T_ref
+    assert k0[0] < k0[1] < k0[2]
+    eyring = 0.4 * (np.asarray(temps) / T20) * np.exp(-50_000.0 / 8.314462618 * (1 / np.asarray(temps) - 1 / T20))
+    assert np.allclose(k0, eyring, rtol=1e-4)
+    curved = eqx.tree_at(lambda m: m.dcp_mean, c, jnp.asarray(-5000.0))
+    k1 = np.asarray(curved(temps, g))
+    assert k1[0] < k0[0] and k1[2] < k0[2] and np.isclose(k1[1], 0.4, rtol=1e-5)
+    s = np.asarray(c.sample(jax.random.PRNGKey(0), 2000, temps, g))  # dCp uncertainty widens away from T_ref
+    sd = np.std(np.log(s), axis=0)
+    assert sd[1] < 1e-3 and sd[0] > 0.1
+    assert isinstance(make_clock("bayes_mmrt", 2, ea_j_mol=50_000.0), BayesMMRTClock)
+
+
+def test_grid_filter_with_mmrt_clock(synthetic_items, synthetic_info):
+    from ripen.data import collate
+    from ripen.models import build_model
+
+    b = collate(synthetic_items[:6], synthetic_info, n_obs="all")
+    cfg = {"name": "grid_filter", "horizon": 12, "clock": "bayes_mmrt", "clock_kl_scale": 0.01}
+    model = build_model(cfg, synthetic_info, jax.random.PRNGKey(0))
+    loss, g = eqx.filter_value_and_grad(lambda m: m.loss(b, jax.random.PRNGKey(1)))(model)
+    assert np.isfinite(float(loss)) and float(jnp.abs(g.clock.dcp_mean)) > 0
+    F = np.asarray(model.predict_cdf(b, jax.random.PRNGKey(2)))
+    assert (np.diff(F, axis=1) >= -1e-6).all()

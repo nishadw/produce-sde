@@ -23,7 +23,7 @@ from .data import (
     subsample_visits,
 )
 from .data.avocado import load_avocado
-from .data.features import load_feature_cache
+from .data.features import apply_feature_pca, fit_feature_pca, load_feature_cache
 from .data.stevens import load_manifest
 from .eval import predict_all, summarize_by_group
 from .eval.plots import predicted_vs_true, reliability_diagram
@@ -110,6 +110,27 @@ def splits_for(cfg: DictConfig, items: list[Item]) -> dict[str, list[str]]:
     return sp
 
 
+def whiten_features(cfg: DictConfig, items: list[Item], train_ids: list[str], out: Path | None = None) -> list[Item]:
+    """``cfg.feature_pca = k``: photo features -> whitened PCA(k) fit on the training fruit only; the fitted map is
+    saved to ``out/feature_pca.npz`` so a rebuilt run can apply it again. ``None``: ``items`` unchanged."""
+    k = cfg.get("feature_pca")
+    if not k:
+        return items
+    pca = fit_feature_pca(select(items, train_ids), int(k))
+    if out is not None:
+        np.savez(Path(out) / "feature_pca.npz", mean=pca["mean"], proj=pca["proj"])
+    return apply_feature_pca(items, pca)
+
+
+def run_feature_transform(run_dir: str | Path, items: list[Item]) -> list[Item]:
+    """Apply a run's saved feature PCA (if it has one) to freshly loaded items."""
+    f = Path(run_dir) / "feature_pca.npz"
+    if not f.exists():
+        return items
+    with np.load(f) as z:
+        return apply_feature_pca(items, {"mean": z["mean"], "proj": z["proj"]})
+
+
 def model_cfg_dict(cfg: DictConfig) -> dict:
     return OmegaConf.to_container(cfg.model, resolve=True)
 
@@ -190,5 +211,7 @@ __all__ = [
     "n_obs_ablation",
     "select",
     "real_test_items",
+    "run_feature_transform",
+    "whiten_features",
     "splits_for",
 ]

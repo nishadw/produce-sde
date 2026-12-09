@@ -31,7 +31,7 @@ from ripen.data.schema import Item
 from ripen.eval.metrics import compute_metrics
 from ripen.models import build_model
 from ripen.models.clock import R_GAS
-from ripen.pipeline import load_items, select, splits_for
+from ripen.pipeline import load_items, run_feature_transform, select, splits_for
 from ripen.train import load_model
 
 COLD_C = 15.0
@@ -74,11 +74,12 @@ def main() -> None:
         mcfg["clock_kl_scale"] = 0.003
     model = load_model(build_model(mcfg, info, jax.random.PRNGKey(0)), a.run / "model.eqx")
     items = load_items(cfg.data)
+    items = run_feature_transform(a.run, items)  # the run's photo PCA, if it has one
     test = select(items, splits_for(cfg, items)["test"])
     temps_c = np.arange(a.tmin, a.tmax + 1e-9, 1.0)
     kap_grid = curve_rate(model, jnp.asarray(temps_c + 273.15, jnp.float32))  # [G]
     r_grid, pows, S, _ = model.operators()
-    ops = (r_grid, pows, model.stage_emission(r_grid))
+    ops = model.filter_ops(r_grid, pows)
 
     @jax.jit
     def evidence(batch):  # [G, B]

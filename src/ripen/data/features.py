@@ -83,3 +83,33 @@ def extract_features(
             for p, v in zip(chunk, f, strict=True):
                 out[key_fn(p)] = v.astype(np.float32)
     return out
+
+
+# ----- PCA whitening (generative photo emission, 2026-12-09) ------------------------------------------------------
+def fit_feature_pca(items, k: int) -> dict[str, np.ndarray]:
+    """Whitening PCA of the per-visit mean feature vectors of ``items`` (fit on training fruit only).
+
+    A generative emission needs a fixed, low-dimensional photo space: with a learned projection the likelihood could
+    grow without bound by shrinking the projection. Returns ``{"mean": (D,), "proj": (D, k)}``, ``z = (x - mean) @
+    proj`` has zero mean and unit variance per component on ``items``.
+    """
+    xs = np.stack([v.feature_vector for it in items for v in it.visits if v.features is not None]).astype(np.float64)
+    mean = xs.mean(0)
+    _, s, vt = np.linalg.svd(xs - mean, full_matrices=False)
+    sd = s[:k] / np.sqrt(len(xs))  # z.std(ddof=0) == 1 on the fitting set
+    proj = vt[:k].T / np.maximum(sd, 1e-8)
+    return {"mean": mean.astype(np.float32), "proj": proj.astype(np.float32)}
+
+
+def apply_feature_pca(items, pca: dict[str, np.ndarray]):
+    """``items`` with every visit's features replaced by its whitened PCA scores, shape ``(1, k)``."""
+    from dataclasses import replace
+
+    out = []
+    for it in items:
+        vs = [
+            v if v.features is None else replace(v, features=((v.feature_vector - pca["mean"]) @ pca["proj"])[None])
+            for v in it.visits
+        ]
+        out.append(replace(it, visits=vs))
+    return out

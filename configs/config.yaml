@@ -5,6 +5,7 @@ defaults:
   - _self_
 
 seed: 0
+feature_pca: null        # k: photo features -> whitened PCA(k) fit on training fruit (generative emission)
 horizon: 45              # days-left grid 0..horizon for every model's predicted CDF
 run_name: ${model.name}_${data.name}
 out_dir: outputs/runs/${run_name}
