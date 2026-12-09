@@ -28,4 +28,7 @@ whether that is enough.
 Partial credit: `mmrt_nooff` beats `arr_nooff` at T10 without losing T20 / Tamb.
 
 ## Log
+- 2026-12-09: the first seeds started on the filter before commit 6a28e0e; later seeds load the fixed filter (hidden
+  visits divide by 1, collapse floor Z_MIN = 1e-15). The stage-emission likelihood is identical except for visible
+  normalisers in (1e-20, 1e-15], so results across seeds are comparable.
 - 2026-12-08: planned. Code + tests: `ripen.models.clock.BayesMMRTClock` (`tests/test_clock_bayes.py::test_mmrt_clock`).

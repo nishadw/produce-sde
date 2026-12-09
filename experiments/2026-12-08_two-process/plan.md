@@ -26,4 +26,7 @@ Colour has its own activation energy (`dEa`), which is what makes a storage sche
 2. E1 recalibrated CRPS not worse than `gen8_frail` + 0.05; T10 CRPS <= 2.5 with coverage >= 0.8.
 
 ## Log
+- 2026-12-09: the first submission (jobs 8821514-8821552) died with non-finite loss (A) or was cancelled before running
+  (D). Root cause and fix: commits 7a40b18 (train loop skips steps with a NaN gradient) and 6a28e0e (hidden visits divide
+  by 1; collapse floor Z_MIN = 1e-15, was 1e-20). All runs resubmitted on the fixed code; the two pre-fix A runs discarded.
 - 2026-12-08: planned. Code + tests: `ripen.models.grid_filter_2d.GridFilter2D`, `fpt_pde.reflecting_generator`.

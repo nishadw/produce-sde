@@ -13,7 +13,8 @@ Plan: [plan.md](plan.md). Tables: [`tables/summary.md`](tables/summary.md), [`ta
 | free, Bayesian Arrhenius (12-03) | 0.83 | 2.00 | 4.51 | 6.11 | 0.50 |
 | transformer | 0.74 | 7.33 | 0.55 | 0.59 | 0.63 |
 
-The inferred temperature is still the same for every fruit. With thresholds pinned the photo emission stays flat, so
+The temperature tables have no Ratkowsky rows: temperature inference crashed on that clock (fixed 2026-12-09), so the
+temperature result covers the Arrhenius run only. The inferred temperature is still the same for every fruit. With thresholds pinned the photo emission stays flat, so
 the cause is elsewhere: most likely the learned link scale (how sharply ripeness maps to a stage) growing until a photo's
 stage says little about ripeness. In the one-photo setting the photo is the only evidence and the scale stays sharp; with
 a time series, elapsed time explains the data and the likelihood does not need the photos.

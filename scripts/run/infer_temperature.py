@@ -44,6 +44,8 @@ def curve_rate(model, temp_k: Array) -> Array:
         return c._kappa(c.ea_log_mean, c.dcp_mean, jnp.zeros(()), temp_k)
     if hasattr(c, "ea_log_mean"):
         return c._kappa(c.ea_log_mean, jnp.zeros(()), temp_k)
+    if hasattr(c, "t_min_mean"):
+        return c._kappa(c.t_min_mean, temp_k)
     log_rate_ref = c.log_rate_ref
     return jnp.exp(log_rate_ref) * jnp.exp(-jnp.exp(c.log_ea) / R_GAS * (1.0 / temp_k - 1.0 / c.t_ref_k))
 
