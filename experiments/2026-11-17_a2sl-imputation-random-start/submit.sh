@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Half-synthetic A2SL runs (experiments/2026-11-17_a2sl-imputation-random-start.md, revised design), from a frozen
+# Half-synthetic A2SL runs (experiments/2026-11-17_a2sl-imputation-random-start/plan.md, revised design), from a frozen
 # snapshot of HEAD: the main grid (outputs/a2sl_synth_rs) and CAML-KD / SAMD with and without the scanner
 # (outputs/a2sl_synth_aml/<synth>, random start), 5 seeds x 4 folds, then one summary job per root.
 # PART=grid or PART=aml submits only that part.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-photo study (experiments/2026-11-22_one-photo-app.md): features job, then matching (deterministic, one run) and
+# One-photo study (experiments/2026-11-22_one-photo-app/plan.md): features job, then matching (deterministic, one run) and
 # transformer / latent SDE / latent ODE x 3 seeds for each photo variant (full photo, fruit only, skin colour).
 # Full-photo runs need no new features and start at once; the others wait for the features job.
 set -euo pipefail

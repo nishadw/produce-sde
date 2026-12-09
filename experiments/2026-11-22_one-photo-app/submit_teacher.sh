@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-photo phase 2 (experiments/2026-11-22_one-photo-app.md): the microwave teacher. Every job starts from the phase-1
+# One-photo phase 2 (experiments/2026-11-22_one-photo-app/plan.md): the microwave teacher. Every job starts from the phase-1
 # public model (outputs/one_photo/) and runs the 12 lab folds x 5 methods; then the summary.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../scripts/slurm/lib.sh"; parse_flags "$@"; set -- "${ARGS[@]+"${ARGS[@]}"}"

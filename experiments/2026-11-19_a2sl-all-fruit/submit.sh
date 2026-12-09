@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# All-fruit A2SL study (experiments/2026-11-19_a2sl-all-fruit.md): real photos only, random start, one fold per held-out
+# All-fruit A2SL study (experiments/2026-11-19_a2sl-all-fruit/plan.md): real photos only, random start, one fold per held-out
 # fruit (avo01-12). Grid -> outputs/a2sl_all; CAML-KD / SAMD (scanner or photo-only teacher) -> outputs/a2sl_all_aml.
 # Matching and Weibull are deterministic (all 5 seeds in one job); the neural models get one job per seed.
 set -euo pipefail

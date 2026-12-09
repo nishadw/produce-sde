@@ -47,7 +47,8 @@ come from elapsed time and the clock, not from the photographs. Replacing the ph
 model (the filter must predict each photo from ripeness) makes the photos count, removes the warm-temperature failure
 (error at an unseen 20\,\textdegree C and ambient drops from 4.5 and 6.1 to about 1 day) and, with colour and
 softening as separate processes, gives the smallest worst-case error at an unseen temperature (2.4 days) among the
-photo-only models we tabulate, on par with a latent SDE trained on the full ELBO (2.5 days), at a cost of about half a day in distribution. On mangoes, firmness measured only at training
+photo-only models we tabulate, on par with an untabulated latent-SDE variant trained on the full ELBO (2.5 days), at a
+cost of about half a day in distribution. On mangoes, firmness measured only at training
 time improves photo-only forecasts when the fruit's age is known, and nothing helps when it is not.
 \end{abstract}
 

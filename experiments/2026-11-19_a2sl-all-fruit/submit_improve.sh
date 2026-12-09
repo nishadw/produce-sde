@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# All-fruit A2SL study, new photo features (experiments/2026-11-19_a2sl-all-fruit.md, follow-up 2026-11-22):
+# All-fruit A2SL study, new photo features (experiments/2026-11-19_a2sl-all-fruit/plan.md, follow-up 2026-11-22):
 # fruit-only ResNet-18 (_fruit), skin colour (_colour) and the public-avocado ripeness reader (_public), built by
 # scripts/data/a2sl_fruit_features.py. Matching (deterministic, one job) and latent ODE / SDE / transformer (one job per
 # seed), photo input, random start, 12 folds -> outputs/a2sl_all. RIPEN_AFTER=<jobid> waits for the feature job.
