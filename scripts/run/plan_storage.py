@@ -1,9 +1,10 @@
 """Plan storage temperatures for test fruit with a trained two-process filter (idea E).
 
 For each test fruit (after its first 3 photos), plan the next ``--days`` daily temperatures to maximise P(ready to eat
-and unspoiled on delivery) with a small cooling cost, and compare with (a) storing at 20 C and (b) the best constant
-temperature (grid 4..25 C). A schedule can only beat the best constant temperature if the model learned that colour
-and softening respond differently to temperature (``dEa != 0``); the learned ``dEa`` is reported with the plans.
+and unspoiled on delivery) minus a cooling cost (``--cool-cost``; 0 = P(ready) only), and compare with (a) storing at
+20 C and (b) the best constant temperature (grid 4..25 C). A schedule can only beat the best constant temperature if
+the model learned that colour and softening respond differently to temperature (``dEa != 0``); the learned ``dEa`` is
+reported with the plans.
 
 python scripts/run/plan_storage.py outputs/<study>/seed1/tp8__E1 --out outputs/<study>/planning/seed1.json
 """
