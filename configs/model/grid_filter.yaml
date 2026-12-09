@@ -11,7 +11,7 @@ drift_kind: mlp            # mlp | linear
 sigma_kind: mlp            # mlp | const
 monotone_drift: true
 width: 32
-clock: arrhenius           # arrhenius | bayes_arrhenius | group | fixed
+clock: arrhenius           # arrhenius | bayes_arrhenius | bayes_mmrt | group | fixed
 clock_kwargs: {ea_j_mol: 50000.0, rate_ref: auto, t_ref_c: 20.0}
 clock_kl_scale: auto       # Bayesian clock KL per item: auto = 1 / (training items)
 n_clock_samples: 8         # Bayesian clock draws averaged in forecasts
@@ -38,6 +38,6 @@ emission_width: 64
 visit_dim: 32
 emission_floor: 0.0001
 image_emission: always
-emission: stage            # stage (photo -> soft stage mixture) | continuous (photo -> Gaussian on R)
+emission: stage            # stage (photo -> soft stage mixture) | continuous (Gaussian on R) | generative (p(x | R))
 modalities: null           # feature blocks [[kind, dim], ...] (kinds net / skip / scalar); null: one photo block
 emission_sd_max: null      # cap on a continuous emission's spread in stage units (null: no cap)
