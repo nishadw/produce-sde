@@ -86,6 +86,7 @@ def create(slug: str, root: Path = REPO, date: str | None = None, question: str 
     title = slug.replace("-", " ").capitalize()
     fill = dict(title=title, date=date, sid=sid, question=question or "TODO: the one question this study answers.")
     (d / "tables").mkdir(parents=True)
+    (d / "tables" / ".gitkeep").touch()
     (d / "plan.md").write_text(PLAN.format(**fill))
     (d / "report.md").write_text(REPORT.format(**fill))
     (d / "submit.sh").write_text(SUBMIT.format(**fill))

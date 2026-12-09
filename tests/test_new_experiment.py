@@ -35,6 +35,7 @@ def test_scaffolds_folder_and_index_row(root):
     for f in ("plan.md", "report.md", "submit.sh"):
         assert (d / f).is_file()
     assert (d / "tables").is_dir()
+    assert (d / "tables" / ".gitkeep").is_file()
     assert "Does a per-fruit clock help?" in (d / "plan.md").read_text()
     assert f"outputs/{sid}" in (d / "submit.sh").read_text()
     index = (root / "experiments" / "README.md").read_text().splitlines()
