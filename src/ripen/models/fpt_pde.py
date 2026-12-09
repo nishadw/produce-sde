@@ -45,6 +45,25 @@ def generator_matrix(
     return L, r, h
 
 
+def reflecting_generator(
+    mu: Callable[[Array], Array], sigma: Callable[[Array], Array], r_min: float, r_max: float, n_grid: int
+) -> tuple[Array, Array, float]:
+    """Backward generator of ``mu S' + 1/2 sigma^2 S''`` on ``linspace(r_min, r_max, n_grid)``, reflecting at both
+    ends (no killing): rows sum to zero, so the transposed, forward operator keeps total mass. For a ripening process
+    that is watched but never ends the fruit's life (colour, in the two-process filter). Returns ``(L, r, h)``."""
+    r = jnp.linspace(r_min, r_max, n_grid)
+    h = (r_max - r_min) / (n_grid - 1)
+    m = jax.vmap(mu)(r)
+    s2 = 0.5 * jax.vmap(sigma)(r) ** 2
+    central = jnp.abs(m) * h <= 2.0 * s2
+    up = jnp.where(central, m / (2 * h), jnp.where(m >= 0, m / h, 0.0)) + s2 / h**2
+    lo = jnp.where(central, -m / (2 * h), jnp.where(m < 0, -m / h, 0.0)) + s2 / h**2
+    L = jnp.diag(-(up + lo)) + jnp.diag(up[:-1], 1) + jnp.diag(lo[1:], -1)
+    L = L.at[0, :].set(0.0).at[0, 0].set(-up[0]).at[0, 1].set(up[0])
+    L = L.at[-1, :].set(0.0).at[-1, -1].set(-lo[-1]).at[-1, -2].set(lo[-1])
+    return L, r, h
+
+
 def survival_table(
     mu: Callable[[Array], Array],
     sigma: Callable[[Array], Array],

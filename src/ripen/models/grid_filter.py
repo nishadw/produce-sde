@@ -402,9 +402,10 @@ class GridFilter(eqx.Module):
 
     # ----- one item, one clock ---------------------------------------------------------------------------------
     def _filter(self, r_grid, pows, e_stage, gen_mean, kappa, t, stage, feat, visible, spoil_lo, spoil_hi,
-                right_censored):  # fmt: skip
-        """Returns ``(log-likelihood, filtered live density at the last visible visit)``."""
-        p0 = self.initial_density(r_grid).astype(pows.dtype)
+                right_censored, p0=None):  # fmt: skip
+        """Returns ``(log-likelihood, filtered live density at the last visible visit)``. ``p0`` overrides the
+        initial density (the adjoint test differentiates the likelihood with respect to it)."""
+        p0 = (self.initial_density(r_grid) if p0 is None else p0).astype(pows.dtype)
         t = t.astype(pows.dtype)
 
         def step(carry, inp):
