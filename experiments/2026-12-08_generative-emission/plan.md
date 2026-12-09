@@ -23,15 +23,19 @@ error of each photo is what moves the filter's belief (predictive coding in its 
   - `gen8`: PCA 8.
   - `gen8_frail`: PCA 8 + per-fruit speed (photos can now inform how fast this fruit ripens).
   - `gen16_frail`: PCA 16 + per-fruit speed.
-- Baselines (linked from 12-03, same seeds): `gf_bayes`, `gf_full` (stage emission, with frailty), transformer.
+- Baselines (linked from 12-03, same seeds): `gf_bayes`, `gf_full` (stage emission, with frailty), transformer; and
+  `anchored` (E1, T10; [photo emission](../2026-12-08_photo-emission/report.md): same-age C 0.587, E1 0.780, T10 4.02),
+  added before running once that study finished.
 - Seeds 1-3.
 
 ## Success criteria (fixed before running)
 1. Photos matter: same-age C-index (E1) >= 0.58 for some generative variant (stage emission: 0.50; transformer 0.63).
 2. No loss in distribution: recalibrated E1 CRPS <= 0.88 (gf_bayes 0.83 + 0.05).
 3. Cold transfer kept: T10 CRPS <= 2.5 with 80 % coverage >= 0.8.
+4. Against `anchored`: same-age C not lower, and T10 better (the anchored emission lost cold transfer).
 Secondary: whether warm held-out groups (T20, Tamb) improve; temperature inference from photos (`gen8_frail` E1).
 
 ## Log
+- 2026-12-09: baseline `anchored` and criterion 4 added before submission (photo-emission study finished).
 - 2026-12-08: planned. Code + tests: `GridFilter(emission="generative")`, `ripen.data.features.fit_feature_pca`,
   `ripen.pipeline.whiten_features`.
