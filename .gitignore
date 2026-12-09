@@ -44,3 +44,4 @@ paper/*.fls
 paper/*.log
 paper/*.out
 paper/main.pdf
+!tests/data/*.npz

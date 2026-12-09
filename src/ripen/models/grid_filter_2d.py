@@ -29,7 +29,7 @@ from jax import Array
 from ..data.collate import Batch
 from .clock import R_GAS, make_clock
 from .fpt_pde import generator_matrix, reflecting_generator, survival_table
-from .grid_filter import _GH_W, _GH_X, forward_propagator_powers, propagate_time
+from .grid_filter import _GH_W, _GH_X, Z_MIN, forward_propagator_powers, propagate_time
 
 
 class GridFilter2D(eqx.Module):
@@ -211,9 +211,9 @@ class GridFilter2D(eqx.Module):
             e = jnp.where(dead, e * cem_col[None], e)
             p_new = p_prop * e
             z = jnp.sum(p_new)
-            ok = z > 1e-20
+            ok = vis & (z > Z_MIN)  # hidden steps divide by 1 (see GridFilter._filter: 1/z^2 overflow -> NaN)
             p_new = jnp.where(ok, p_new / jnp.where(ok, z, 1.0), p_prop)
-            dz = jnp.log(jnp.where(ok, z, 1e-20)) + jnp.where(present, c, 0.0)
+            dz = jnp.log(jnp.where(ok, z, Z_MIN)) + jnp.where(present, c, 0.0)
             return (jnp.where(vis, p_new, p), jnp.where(vis, logz + dz, logz), jnp.where(vis, tk, t_prev)), None
 
         # recompute each step on the backward pass: storing every matrix-power intermediate of every visit, fruit and

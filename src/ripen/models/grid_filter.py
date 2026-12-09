@@ -45,6 +45,7 @@ from .encoders import VisitEncoder
 from .fpt_pde import generator_matrix, survival_table
 from .heads import OrdinalHead
 
+Z_MIN = 1e-15  # smallest per-visit normaliser treated as informative (see GridFilter._filter)
 _GH_X, _GH_W = np.polynomial.hermite_e.hermegauss(15)  # probabilists' Hermite: E[f(Z)], Z ~ N(0, 1)
 
 
@@ -419,11 +420,15 @@ class GridFilter(eqx.Module):
             e, log_c = self.visit_emission(r_grid, e_stage, sk, fk, alive, dead, gen_mean)
             p_new = p_prop * e
             z = jnp.sum(p_new)
-            ok = z > 1e-20  # total collapse: keep the density, pay the floor
+            # visible and not collapsed. Hidden steps are computed and discarded by `where(vis, ...)`; their density can
+            # be ~all spoiled (z ~ 1e-19), and the backward pass of p / z (a 1/z^2 factor) then overflows float32:
+            # 0 * inf = NaN in the gradient although the likelihood is finite. Hidden steps divide by 1 instead, and a
+            # visible z below Z_MIN (1/z^2 <= 1e30) counts as a total collapse: keep the density, pay the floor.
+            ok = vis & (z > Z_MIN)
             p_new = jnp.where(ok, p_new / jnp.where(ok, z, 1.0), p_prop)
             return (
                 jnp.where(vis, p_new, p),
-                jnp.where(vis, logz + jnp.log(jnp.where(ok, z, 1e-20)) + log_c, logz),
+                jnp.where(vis, logz + jnp.log(jnp.where(ok, z, Z_MIN)) + log_c, logz),
                 jnp.where(vis, tk, t_prev),
             ), None
 
