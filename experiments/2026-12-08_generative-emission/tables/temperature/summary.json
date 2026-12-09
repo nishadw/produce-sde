@@ -1,0 +1,74 @@
+{
+  "gen8_frail__E1|s0_g2": {
+    "start": 0.0,
+    "gap": 2,
+    "n": 71,
+    "seeds": 3,
+    "t_abs_err": 4.318566236995978,
+    "cold_acc": 0.568075117370892,
+    "crps_true": 1.8959143177416802,
+    "crps_inferred": 3.2989051361977726,
+    "crps_default": 4.113127424701897,
+    "cov_inferred": 0.8461538461538461
+  },
+  "gen8_frail__E1|s0_g4": {
+    "start": 0.0,
+    "gap": 4,
+    "n": 70,
+    "seeds": 3,
+    "t_abs_err": 2.7991169362468367,
+    "cold_acc": 0.8571428571428572,
+    "crps_true": 1.4181042662955978,
+    "crps_inferred": 1.7746742295031506,
+    "crps_default": 3.335692233996685,
+    "cov_inferred": 0.9076923076923077
+  },
+  "gen8_frail__E1|s0_g8": {
+    "start": 0.0,
+    "gap": 8,
+    "n": 50,
+    "seeds": 3,
+    "t_abs_err": 4.186297734552512,
+    "cold_acc": 0.68,
+    "crps_true": 1.6769025094767498,
+    "crps_inferred": 2.176758026776087,
+    "crps_default": 3.550992609025238,
+    "cov_inferred": 0.7291666666666666
+  },
+  "gen8_frail__E1|s2_g2": {
+    "start": 2.0,
+    "gap": 2,
+    "n": 70,
+    "seeds": 3,
+    "t_abs_err": 2.9601985984918673,
+    "cold_acc": 0.9714285714285715,
+    "crps_true": 1.3672972623476722,
+    "crps_inferred": 1.6992191842968554,
+    "crps_default": 3.284574308477287,
+    "cov_inferred": 0.9435897435897437
+  },
+  "gen8_frail__E1|s2_g4": {
+    "start": 2.0,
+    "gap": 4,
+    "n": 68,
+    "seeds": 3,
+    "t_abs_err": 2.5445160266106774,
+    "cold_acc": 0.9068627450980392,
+    "crps_true": 1.3614283474925564,
+    "crps_inferred": 1.5383342583358897,
+    "crps_default": 2.976427300987854,
+    "cov_inferred": 0.9282051282051281
+  },
+  "gen8_frail__E1|s2_g8": {
+    "start": 2.0,
+    "gap": 8,
+    "n": 25,
+    "seeds": 3,
+    "t_abs_err": 2.1919528329462126,
+    "cold_acc": 1.0,
+    "crps_true": 2.1472788972396297,
+    "crps_inferred": 2.1064710844520658,
+    "crps_default": 5.263115967612397,
+    "cov_inferred": 0.9305555555555555
+  }
+}

@@ -30,6 +30,7 @@ def main() -> None:
     ap.add_argument("--n-photos", type=int, default=3)
     ap.add_argument("--max-fruit", type=int, default=40)
     ap.add_argument("--c-ready", type=float, default=None, help="colour threshold; default: median filtered C + 1")
+    ap.add_argument("--cool-cost", type=float, default=0.02, help="per degree-day below 20 C; 0 = P(ready) only")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     model, cfg, info = build_from_run(a.run)
@@ -55,7 +56,7 @@ def main() -> None:
         at20 = outcome(np.full(a.days, 20.0))
         consts = [outcome(np.full(a.days, t)) for t in const_grid]
         best = int(np.argmax([c[0] for c in consts]))
-        temps, ready, spoiled, _ = optimise_schedule(model, state, i, g, a.days, c_ready)
+        temps, ready, spoiled, _ = optimise_schedule(model, state, i, g, a.days, c_ready, cool_cost=a.cool_cost)
         rows.append({"item": it.item_id, "ready_20C": at20[0], "ready_best_const": consts[best][0],
                      "best_const_C": float(const_grid[best]), "ready_plan": ready, "spoiled_plan": spoiled,
                      "plan_C": [round(float(t), 2) for t in temps]})  # fmt: skip
@@ -69,6 +70,7 @@ def main() -> None:
         "ready_best_const": float(np.mean([r["ready_best_const"] for r in rows])),
         "ready_plan": float(np.mean([r["ready_plan"] for r in rows])),
         "plan_beats_best_const_by": float(np.mean([r["ready_plan"] - r["ready_best_const"] for r in rows])),
+        "cool_cost": a.cool_cost,
         "n": len(rows),
     }
     print(summary)
