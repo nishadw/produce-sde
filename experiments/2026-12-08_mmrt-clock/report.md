@@ -11,7 +11,7 @@ plan log. Ratkowsky has 2 seeds at T20 and ambient (12-06 study).
 |---|---|
 | 1. One clock good everywhere held out (T10 ≤ 2.5, coverage ≥ 0.8; T20, ambient ≤ 1.2) | **Not met.** With offsets: T10 2.69 (0.98) but T20 3.50, ambient 3.47. Without: T20 0.83, ambient 1.05 but T10 5.53 (0.16). |
 | 2. E1 ≤ 0.88 | **Met with offsets** (0.822, tied with `gf_bayes`); not without (0.983). |
-| Partial: `mmrt_nooff` beats `arr_nooff` at T10 without losing T20 / ambient | **Mostly.** T10 −0.70 ✱ (5.53 vs 6.22); ambient −0.10 ✱; T20 +0.08 ✱ (slightly worse). |
+| Partial: `mmrt_nooff` beats `arr_nooff` at T10 without losing T20 / ambient | **Not met** (T10 −0.70 ✱ and ambient −0.10 ✱ better, but T20 +0.08 ✱ worse). |
 
 ## Results (CRPS in days; E1 recalibrated, held-out raw; 80 % coverage in brackets)
 

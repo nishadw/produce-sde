@@ -10,7 +10,7 @@ speed, generative photo density of both, PCA 8. Compared with `gen8_frail` (one 
 | Criterion | Result |
 |---|---|
 | 1. Same-age C-index above `gen8_frail` by ≥ 0.03 (or ≥ 0.58) | **Not met.** 0.548 vs 0.544. |
-| 2. E1 not worse than `gen8_frail` + 0.05; T10 ≤ 2.5 with coverage ≥ 0.8 | **Mostly met.** E1 1.27 vs 1.39 (better, −0.13 ✱); T10 2.43 but coverage 0.78, just under 0.8. |
+| 2. E1 not worse than `gen8_frail` + 0.05; T10 ≤ 2.5 with coverage ≥ 0.8 | **Not met** (E1 met: 1.27 vs 1.39; T10 2.43 but coverage 0.78 < 0.8). |
 
 ## Results (CRPS in days; E1 recalibrated, held-out raw; 80 % coverage in brackets)
 

@@ -17,6 +17,8 @@ this study measures what the trained model believes, not an intervention.
   photos; deliver in 7 days; ready = colour above (median filtered colour + 1); cooling cost 0.02 per degree-day below
   20 C. `scripts/run/plan_storage.py`.
 - Compare: 20 C throughout, best constant temperature (4-25 C grid), optimised schedule.
+- Design correction (2026-12-09): criterion 1 compares raw P(ready), so a zero-cost run (`--cool-cost 0`, stage
+  `cost0`, `tables/cost0/`) is the matching comparison; the 0.02-cost run (stage `main`) is also reported.
 
 ## Success criteria (fixed before running)
 1. The planner finds the optimum: plan >= best constant - 0.005 in P(ready) on average.
@@ -25,3 +27,6 @@ Report the learned dEa in every case.
 
 ## Log
 - 2026-12-08: planned. Code + tests: `ripen.control`, `tests/test_control.py`.
+- 2026-12-09: design correction. The `main` run optimised P(ready) minus a cooling cost, but criterion 1 compares raw
+  P(ready) with the best constant temperature; added `--cool-cost` to `plan_storage.py` and a `cost0` stage. Both runs
+  are reported; criterion 1 is judged on `cost0`.
