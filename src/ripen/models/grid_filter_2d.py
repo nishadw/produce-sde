@@ -1,4 +1,4 @@
-"""Two-process ripening filter (idea D, study 2026-12-09_two-process).
+"""Two-process ripening filter (idea D, study 2026-12-08_two-process).
 
 Colour ``C`` and softening ``S`` are separate monotone diffusions, each on its own grid and its own clock:
 

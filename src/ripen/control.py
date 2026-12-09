@@ -1,4 +1,4 @@
-"""Storage-schedule planning by gradient through the two-process filter (idea E, study 2026-12-09_storage-planning).
+"""Storage-schedule planning by gradient through the two-process filter (idea E, study 2026-12-08_storage-planning).
 
 Given a fruit's photos so far, choose a daily storage temperature for the next ``D`` days so that on delivery day it
 is ready to eat (colour ``C >= c_ready``) and not spoiled, at a small cost for every degree of cooling below 20 C.

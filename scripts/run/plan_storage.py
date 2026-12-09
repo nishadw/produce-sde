@@ -41,12 +41,9 @@ def main() -> None:
     b = collate(test, info, n_obs="all")
     state = model.filtered_state(b)
     ops, _, post, joint = state
-    c_mean = float(jnp.mean(jnp.einsum("jbcs,c->jb", joint, ops["c"]) * post))
-    c_ready = (
-        a.c_ready
-        if a.c_ready is not None
-        else float(jnp.median(jnp.einsum("jbcs,c->jbs", joint, ops["c"]).sum(-1))) + 1.0
-    )
+    c_fruit = jnp.sum(post * jnp.einsum("jbcs,c->jb", joint, ops["c"]), axis=0)
+    c_mean = float(jnp.mean(c_fruit))
+    c_ready = a.c_ready if a.c_ready is not None else float(jnp.median(c_fruit)) + 1.0
     const_grid = np.arange(4.0, 25.01, 1.0)
     rows = []
     for i, it in enumerate(test):

@@ -58,7 +58,7 @@ def main() -> None:
     rng = np.random.default_rng(0)
     first = collate([subset(it, (0,)) for it in test], info, n_obs="all")
     bel = beliefs(model, first)
-    plans = jnp.asarray(PAIRS, jnp.float32)
+    plans = jnp.asarray([(*p, 8) for p in PAIRS], jnp.float32)
     chosen = {k: [] for k in [*FIXED, "random", "model", "oracle"]}
     key = jax.random.PRNGKey(0)
     for i, _ in enumerate(test):

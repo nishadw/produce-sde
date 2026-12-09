@@ -14,8 +14,8 @@ Colour has its own activation energy (`dEa`), which is what makes a storage sche
 
 ## Setup
 - Data and splits: public avocado; E1, T10, T20, Tamb.
-- Model `tp8`: `model=grid_filter_2d` (40 x 80 grid, Bayesian Arrhenius softening clock, colour clock ratio + `dEa`,
-  shared frailty, 7 nodes), `feature_pca=8`; training as the 12-03 grid filter (lr 1e-2, 120 epochs, patience 40,
+- Model `tp8`: `model=grid_filter_2d` (24 x 48 grid, 11 propagator powers, Bayesian Arrhenius softening clock, colour clock ratio + `dEa`,
+  shared frailty, 5 nodes), `feature_pca=8`; training as the 12-03 grid filter (lr 1e-2, 120 epochs, patience 40,
   CRPS selection, `clock_lr_mult=3`).
 - Comparison: `gen8_frail` (1-D generative filter, same features and frailty; study 2026-12-08_generative-emission),
   `gf_bayes` and transformer (12-03).

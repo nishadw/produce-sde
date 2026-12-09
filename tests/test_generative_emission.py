@@ -1,4 +1,4 @@
-"""Generative photo emission (study 2026-12-09_generative-emission, idea A).
+"""Generative photo emission (study 2026-12-08_generative-emission, idea A).
 
 The stage emission ``sum_k q_k(x) P(stage=k | R)`` is not a density of the photo: a flat ``q`` makes it constant in
 ``R`` at no cost to the likelihood, and the trained filter did exactly that (same-age C-index 0.50). The generative

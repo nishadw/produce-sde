@@ -85,7 +85,7 @@ def extract_features(
     return out
 
 
-# ----- PCA whitening (generative photo emission, 2026-12-09) ------------------------------------------------------
+# ----- PCA whitening (generative photo emission, 2026-12-08) ------------------------------------------------------
 def fit_feature_pca(items, k: int) -> dict[str, np.ndarray]:
     """Whitening PCA of the per-visit mean feature vectors of ``items`` (fit on training fruit only).
 

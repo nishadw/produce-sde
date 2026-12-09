@@ -1,4 +1,4 @@
-"""When to take the next photo (idea F, study 2026-12-09_active-sensing).
+"""When to take the next photo (idea F, study 2026-12-08_active-sensing).
 
 With a generative photo emission the filter can *simulate* the photos it has not seen: sample the fruit's speed node
 and ripeness from the current belief, draw the photo features from ``p(x | R)``, and update. Averaging the variance

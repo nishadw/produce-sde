@@ -40,6 +40,8 @@ COLD_C = 15.0
 def curve_rate(model, temp_k: Array) -> Array:
     """Clock rate at ``temp_k`` from the Arrhenius curve alone (posterior mean, no group offset)."""
     c = model.clock
+    if hasattr(c, "dcp_mean"):
+        return c._kappa(c.ea_log_mean, c.dcp_mean, jnp.zeros(()), temp_k)
     if hasattr(c, "ea_log_mean"):
         return c._kappa(c.ea_log_mean, jnp.zeros(()), temp_k)
     log_rate_ref = c.log_rate_ref

@@ -1,4 +1,4 @@
-"""Two-dimensional ripening (study 2026-12-09_two-process, idea D).
+"""Two-dimensional ripening (study 2026-12-08_two-process, idea D).
 
 Colour C and softening S are separate ripening processes, each a monotone diffusion on its own grid and its own clock
 (colour has an activation-energy difference ``dEa`` from softening). Photos are a generative density of both;

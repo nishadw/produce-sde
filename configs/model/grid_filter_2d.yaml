@@ -1,4 +1,4 @@
-# Two-process filter (idea D, 2026-12-09): colour and softening as separate diffusions with a shared per-fruit
+# Two-process filter (idea D, 2026-12-08): colour and softening as separate diffusions with a shared per-fruit
 # speed; generative photo emission on whitened PCA features (set feature_pca); labels never used.
 name: grid_filter_2d
 horizon: ${horizon}

@@ -7,8 +7,8 @@ parse_flags "$@"; set -- "${ARGS[@]+"${ARGS[@]}"}"
 OUT=outputs/2026-12-08_filter-adjoint
 
 stage_main() {
-  # one job per run; seed_jobs loops seeds inside the job and adds a summary job
-  seed_jobs main "$OUT" "model=latent_sde"
+  JOBS[gradient_cost]=$(RIPEN_GPU=none submit fa-gradient-cost \
+    "JAX_PLATFORMS=cpu $PY scripts/analysis/gradient_cost.py --out $OUT/gradient_cost.json")
 }
 
 case "${1:-}" in

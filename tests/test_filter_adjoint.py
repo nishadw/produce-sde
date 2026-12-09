@@ -1,4 +1,4 @@
-"""The adjoint of the grid filter is the backward Kolmogorov equation (idea B, study 2026-12-09_filter-adjoint).
+"""The adjoint of the grid filter is the backward Kolmogorov equation (idea B, study 2026-12-08_filter-adjoint).
 
 The filter's likelihood is linear in the initial density: ``L = g_0 . p_0``, where ``g_0`` comes from running the
 *transposed* propagator (the backward Kolmogorov operator) from the end of the record back to the first visit,
