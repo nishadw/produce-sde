@@ -9,3 +9,6 @@ log_every: 1
 max_steps: null
 random_start: false     # each epoch, every training fruit from a random visit on, time re-zeroed (A2SL plan step 5)
 random_start_max: 6.0   # latest start, days after the first visit
+select_on: loss         # loss | crps: early stopping and the kept model by validation loss or validation CRPS
+select_n_obs: all_unspoiled   # validation prefixes scored when select_on == crps
+clock_lr_mult: 1.0       # learning-rate multiplier for the clock's parameters (Bayesian clock: ~30)

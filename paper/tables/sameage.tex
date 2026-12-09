@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\caption{Do the photos matter? Concordance between predicted spoilage order and true order among fruit photographed on
+the same storage day (in-distribution, 3 seeds). 0.5 is chance: the model cannot tell same-age fruit apart.}
+\label{tab:sameage}
+\small
+\begin{tabular}{lc}
+\toprule
+Model & Same-age C-index \\
+\midrule
+Transformer & 0.63 $\pm$ 0.02 \\
+Grid filter, Bayesian clock (ResNet features) & 0.50 $\pm$ 0.03 \\
+\quad pair-trained rate encoder & 0.51 $\pm$ 0.02 \\
+\quad calibrated colour & 0.50 $\pm$ 0.00 \\
+\quad fruit-cropped ResNet & 0.50 $\pm$ 0.00 \\
+\quad stage thresholds pinned & 0.51 $\pm$ 0.01 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,26 @@
+\begin{table}[t]
+\centering
+\caption{Mango (48 fruit, 6 folds, 3 seeds): population Brier score at the cut day (lower is better). Firmness and
+microwave scans are used in training only; every model is tested on the photo alone.}
+\label{tab:mango}
+\small
+\begin{tabular}{lc}
+\toprule
+Model & Population Brier \\
+\midrule
+\multicolumn{2}{l}{\emph{Age known at test}} \\
+Known age + batch curve (reference) & 0.077 \\
+Grid filter, photo only & 0.083 \\
+\quad + firmness in training & 0.070 \\
+\quad + firmness + microwave in training & 0.076 \\
+\midrule
+\multicolumn{2}{l}{\emph{Age hidden at test}} \\
+Photo $\rightarrow$ age $\rightarrow$ batch curve (reference) & 0.182 \\
+Grid filter, photo only & 0.202 \\
+\quad + firmness in training & 0.201 \\
+\quad + firmness + microwave in training & 0.201 \\
+Transformer, photo only & 0.199 \\
+Transformer, SAMD-distilled student & 0.203 \\
+\bottomrule
+\end{tabular}
+\end{table}

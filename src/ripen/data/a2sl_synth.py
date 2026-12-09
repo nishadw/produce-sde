@@ -1,6 +1,6 @@
 """Half-synthetic A2SL avocados: real visits on a window every kept fruit shares, regression-extrapolated after it.
 
-docs/plans/2026-11-17_a2sl-imputation-random-start.md (revised 2026-11-17). The rule:
+experiments/2026-11-17_a2sl-imputation-random-start/plan.md (revised 2026-11-17). The rule:
 
 1. Keep the fruit photographed on every day of ``window`` (days 1, 3, 5: avo01-03, 06-11, 9 fruit). The others
    (avo04, 05 cut early; avo12-15 started late) are dropped.

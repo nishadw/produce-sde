@@ -1,4 +1,5 @@
-"""One-photo study, phase 2: the microwave scans as a training-only teacher (docs/plans/2026-11-22_one-photo-app.md).
+"""One-photo study, phase 2: the microwave scans as a training-only teacher
+(experiments/2026-11-22_one-photo-app/plan.md).
 
 Every run starts from the phase-1 model trained on the public avocados (outputs/one_photo/<model>_<features>/seed<s>)
 and fine-tunes on the lab avocados, one lab fruit held out at a time (avo01-avo12; avo13-15 were photographed already

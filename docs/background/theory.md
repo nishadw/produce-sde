@@ -1,6 +1,6 @@
 # Theory notes
 
-*Statements P1–P5 of `docs/plans/research_plan.md`, written out. Notation: visits at `t_0 < … < t_n`, latent
+*Statements P1–P5 of `docs/research_plan.md`, written out. Notation: visits at `t_0 < … < t_n`, latent
 `Z = (R, U)`, progression `R` with prior `dR = κ μ(R) dt + √κ σ(R) dW`, boundary `b`, event `τ = inf{t : R_t ≥ b}`,
 physiological time `s = κ t`, survival `S̃(s | r) = P(no crossing within physiological time s | R(0) = r)`.
 Working notes for the write-up; verifier pass done 2026-10-20 (`docs/archive/verifier_report.md`).*

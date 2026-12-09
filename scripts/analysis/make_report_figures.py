@@ -1,4 +1,4 @@
-"""Figures for the 2026-10-28 avocado study (docs/experiments/2026-10-28_avocado-latent-sde-vs-baselines/report.md).
+"""Figures for the 2026-10-28 avocado study (experiments/2026-10-28_avocado-latent-sde-vs-baselines/report.md).
 
 Run after scripts/analysis/summarize.py and summarize_seeds.py.
 
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "outputs" / "runs"
 SEEDS = ROOT / "outputs" / "avocado/round1"
 ROUND2 = ROOT / "outputs" / "avocado/round2"
-OUT = ROOT / "docs" / "experiments" / "2026-10-28_avocado-latent-sde-vs-baselines" / "figures"
+OUT = ROOT / "experiments" / "2026-10-28_avocado-latent-sde-vs-baselines" / "figures"
 
 # reference categorical slots 1-3 (validated all-pairs), muted gray for context bars, text inks
 BLUE, ORANGE, AQUA = "#2a78d6", "#eb6834", "#1baf7a"

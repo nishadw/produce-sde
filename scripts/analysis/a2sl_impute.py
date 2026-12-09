@@ -1,4 +1,5 @@
-"""Steps 1-3 of docs/plans/2026-11-17_a2sl-imputation-random-start.md: fill in A2SL photo features, check the fill.
+"""Steps 1-3 of experiments/2026-11-17_a2sl-imputation-random-start/plan.md: fill in A2SL photo features, check
+the fill.
 
 For each tracked fruit T (leave one out), using only the other fruit:
   * PCA (k components) of the photo features of the training fruit's visits;

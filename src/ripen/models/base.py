@@ -59,7 +59,8 @@ def interval_log_prob_from_logits(logits: Array, lo_rel: Array, hi_rel: Array, r
     # an interval of zero width (spoiled at the very first visit) means "in the bin at hi"
     lo_rel = jnp.where(hi_rel - lo_rel < 1e-6, lo_rel - 1.0, lo_rel)
     after_lo = days[None, :] > lo_rel[:, None]
-    upto_hi = days[None, :] <= hi_rel[:, None]
+    # the "after H" bin holds every day > H, so it belongs to any window that ends past H
+    upto_hi = (days[None, :] <= hi_rel[:, None]).at[:, -1].set(hi_rel > H)
     sel = jnp.where(right_censored[:, None], after_lo, after_lo & upto_hi)
     masked = jnp.where(sel, logp, -jnp.inf)
     return jax_logsumexp(masked)

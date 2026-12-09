@@ -1,4 +1,4 @@
-"""All-fruit A2SL study (docs/plans/2026-11-19_a2sl-all-fruit.md): every model against the no-photo forecast.
+"""All-fruit A2SL study (experiments/2026-11-19_a2sl-all-fruit/plan.md): every model against the no-photo forecast.
 
 Real photos only, random-start training, one fold per held-out fruit (avo01-12; avo13-15 were first photographed
 already spoiled, so they only train). Each held-out fruit is scored from every start day on its real visits. Two
@@ -43,6 +43,7 @@ def complete(spec: tuple) -> bool:
 def rows() -> list[dict]:
     """Every completed run. The teacher on its own is left out: it needs the scanner at test time, so it is not a
     photo-only forecast (user, 2026-11-21)."""
+
     def g(m, inp):
         return (GRID, f"{m}_{inp}_synth-real_start-random")
 

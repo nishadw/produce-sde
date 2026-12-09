@@ -1,0 +1,20 @@
+# Two-process filter (idea D, 2026-12-08): colour and softening as separate diffusions with a shared per-fruit
+# speed; generative photo emission on whitened PCA features (set feature_pca); labels never used.
+name: grid_filter_2d
+horizon: ${horizon}
+width: 32
+clock: bayes_arrhenius
+clock_kwargs: {ea_j_mol: 50000.0, rate_ref: auto, t_ref_c: 20.0}
+clock_kl_scale: auto
+n_clock_samples: 8
+n_c: 24
+n_s: 48
+n_pow: 11
+c_min: -1.0
+c_max: 7.0
+s_min: -1.0
+boundary: 4.0
+frailty: true
+frailty_sd: 0.2
+n_frailty_nodes: 5
+d_ea_sd: 20000.0

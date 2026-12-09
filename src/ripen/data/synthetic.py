@@ -4,7 +4,8 @@ The latent ripeness ``Z`` lives in stage units. Starting near stage 1 it
 follows ``dZ = v_g dt + sigma sqrt(v_g) dW`` for storage group ``g`` (the clock on the generator: in
 physiological time ``s = v_g t`` every group follows ``dZ = ds + sigma dW_s``; ``noise_scaling="drift"`` keeps
 ``sigma`` in calendar units instead); the item is
-spoiled at the first time ``Z`` reaches ``SPOILED_STAGE``. Defaults are the
+spoiled at the first time ``Z`` reaches ``SPOILED_STAGE``. ``frailty_sd > 0`` gives every fruit its own speed
+``v_g e^rho`` (a random time change of the whole generator, as in the latent SDE's frailty clock). Defaults are the
 rates implied by Table 4 of Xavier et al. (2024): 0.228 / 0.473 / 0.518
 stages per day for T10 / T20 / Tamb. For constant drift the first-passage
 time is inverse-Gaussian, which the tests use as ground truth.
@@ -43,6 +44,7 @@ class SyntheticConfig:
     feat_dim: int = 8  # synthetic "image features": a noisy linear image of the stage
     feat_noise: float = 0.3
     label_noise: float = 0.0  # probability a stage label is off by one
+    frailty_sd: float = 0.0  # per-fruit speed: rate * exp(rho), rho ~ N(0, frailty_sd^2), on the whole generator
     produce: str = "synthetic"
     seed: int = 0
 
@@ -63,7 +65,9 @@ def simulate(cfg: SyntheticConfig, rng: np.random.Generator | None = None) -> li
     items: list[Item] = []
     for i in range(cfg.n_items):
         g = groups[i % len(groups)]
-        v, sd = cfg.rates[g], cfg.calendar_sigma(cfg.rates[g])
+        rho = float(rng.normal(0.0, cfg.frailty_sd)) if cfg.frailty_sd > 0 else 0.0  # no draw when off: same stream
+        v = cfg.rates[g] * math.exp(rho)
+        sd = cfg.calendar_sigma(v)
         z0 = float(np.clip(rng.normal(cfg.z0_mean, cfg.z0_sd), 1.0, SPOILED_STAGE - 0.5))
         noise = rng.normal(size=n_steps) * sd * math.sqrt(cfg.dt)
         path = z0 + np.cumsum(v * cfg.dt + noise)
@@ -94,7 +98,7 @@ def simulate(cfg: SyntheticConfig, rng: np.random.Generator | None = None) -> li
                 visits=visits,
                 spoil_lo=lo,
                 spoil_hi=hi,
-                meta={"tau": tau, "rate": v, "sigma": sd, "z0": z0},
+                meta={"tau": tau, "rate": v, "sigma": sd, "z0": z0, "frailty": rho},
             )
         )
     return items

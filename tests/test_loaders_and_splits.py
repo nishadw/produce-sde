@@ -89,3 +89,33 @@ def test_splits_are_by_item_and_disjoint(synthetic_items, tmp_path):
     logo = leave_one_group_out(synthetic_items, "T10")
     assert all(it.storage == "T10" for it in select(synthetic_items, logo["test"]))
     assert all(it.storage != "T10" for it in select(synthetic_items, logo["train"] + logo["val"]))
+
+
+def test_one_photo_keeps_storage_when_asked(synthetic_items):
+    from ripen.data.schema import one_photo
+
+    plain = one_photo(synthetic_items[:6])
+    kept = one_photo(synthetic_items[:6], keep_storage=True)
+    assert {it.storage for it in plain} == {"any"} and {it.temp_c for it in plain} == {20.0}
+    by_fruit = {it.item_id: it for it in synthetic_items[:6]}
+    for it in kept:
+        src = by_fruit[it.meta["fruit"]]
+        assert (it.storage, it.temp_c) == (src.storage, src.temp_c)
+        assert len(it.visits) == 1 and it.visits[0].t == 0.0
+
+
+def test_arrhenius_warp(synthetic_items):
+    """A sequence moved to another temperature: times and the spoilage window stretch by kappa(T)/kappa(T'), photos and
+    stages stay, the item is tagged as synthetic."""
+    import math
+
+    from ripen.data.schema import arrhenius_warp
+
+    it = next(x for x in synthetic_items if x.storage == "T20" and not x.right_censored)
+    w = arrhenius_warp(it, 10.0, ea_j_mol=50_000.0)
+    f = math.exp(50_000.0 / 8.314 * (1 / 283.15 - 1 / 293.15))  # 20 C -> 10 C is this much slower
+    assert abs(w.temp_c - 10.0) < 1e-9 and w.meta["warped_from_c"] == it.temp_c
+    assert [round(v.t / f, 6) for v in w.visits] == [round(v.t, 6) for v in it.visits]
+    assert abs(w.spoil_lo - it.spoil_lo * f) < 1e-6 and abs(w.spoil_hi - it.spoil_hi * f) < 1e-6
+    assert [v.stage for v in w.visits] == [v.stage for v in it.visits]
+    assert w.item_id != it.item_id

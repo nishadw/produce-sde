@@ -41,11 +41,22 @@ def prediction_instances(items: list[Item], n_obs_list: list[int] | str = "all_u
     return out
 
 
+TRACES = {"predict": 0}  # Python-side trace counter (tests check that repeated calls do not recompile)
+
+
+@eqx.filter_jit
+def _predict_step(model, batch, key):
+    TRACES["predict"] += 1  # runs only while JAX traces
+    return model.predict_cdf(batch, key)
+
+
 def predict_all(
     model, items: list[Item], info: DatasetInfo, key, n_obs_list="all_unspoiled", batch_size=64
 ) -> PredictionSet:
+    # one module-level jitted function: a lambda jitted per call recompiled on every call, and training with
+    # select_on="crps" calls this every epoch; on CPU the never-freed executables exhausted mapped memory
     inst = prediction_instances(items, n_obs_list)
-    pred = eqx.filter_jit(lambda m, b, k: m.predict_cdf(b, k))
+    pred = _predict_step
     Fs, lo, hi, grp, ids, nobs, tnow, snow = [], [], [], [], [], [], [], []
     for s in range(0, len(inst), batch_size):
         chunk = inst[s : s + batch_size]

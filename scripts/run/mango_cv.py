@@ -45,7 +45,45 @@ OVERRIDES = {
     "latent_sde": {"posterior_guidance": False, "event_mean": "log_mean",
                    "clock_kwargs": {"ea_j_mol": 50000.0, "rate_ref": 0.3, "t_ref_c": 20.0}},
     "latent_ode": {"clock_kwargs": {"ea_j_mol": 50000.0, "rate_ref": 0.3, "t_ref_c": 20.0}},
+    "grid_filter": {"clock_kwargs": {"ea_j_mol": 50000.0, "rate_ref": 0.3, "t_ref_c": 20.0}},
 }  # fmt: skip
+
+
+# ----- multimodal grid filter (experiments/2026-12-05_multimodal-filter) ------------------------------------------
+def mw_columns(items) -> slice:
+    """The microwave block of the ``both`` layout ``[photo | photo flag | microwave]``."""
+    n_photo = (items[0].visits[0].features.shape[-1] - 1) // 3  # photo PCs = n, microwave = 2n
+    return slice(n_photo + 1, 3 * n_photo + 1)
+
+
+def with_columns(items, fn):
+    """Items whose every visit's feature row is replaced by ``fn(row, visit, item)``."""
+    out = []
+    for it in items:
+        vs = [dataclasses.replace(v, features=np.asarray(fn(v.features[0].copy(), v, it), np.float32)[None])
+              for v in it.visits]  # fmt: skip
+        out.append(dataclasses.replace(it, visits=vs))
+    return out
+
+
+def mask_mw(items):
+    sl = mw_columns(items)
+
+    def f(x, v, it):
+        x[sl] = 0.0
+        return x
+
+    return with_columns(items, f)
+
+
+def add_firmness(items, keep: bool):
+    """Append a firmness column: the measured value (N) on the cut-day visit when ``keep`` (training), else 0."""
+
+    def f(x, v, it):
+        at_cut = it.meta["at_cut"] and v is it.visits[-1]
+        return np.concatenate([x, [it.meta["firmness_n"] if (keep and at_cut) else 0.0]])
+
+    return with_columns(items, f)
 
 
 def model_cfg(name: str, extra: list[str]) -> dict:
@@ -247,6 +285,10 @@ def main() -> None:
     ap.add_argument("--beta", type=float, default=None)
     ap.add_argument("--max-steps", type=int, default=None, help="smoke test")
     ap.add_argument("--folds", type=int, nargs="*", default=None)
+    ap.add_argument("--patience", type=int, default=10)
+    ap.add_argument("--train-mask-mw", action="store_true", help="no microwave in training (and so at test)")
+    ap.add_argument("--test-mask-mw", action="store_true", help="no microwave at test time")
+    ap.add_argument("--firmness", action="store_true", help="firmness on the cut day as a training-only modality")
     ap.add_argument("overrides", nargs="*", help="model.key=value")
     a = ap.parse_args()
     if len(a.seeds) > 1 and a.model != "refs":
@@ -278,12 +320,20 @@ def main() -> None:
     stu_setting = "rgb" if aml else a.setting
     lkw = {"mw_view": a.mw_view, "photo_side": a.photo_side, "history": a.history}
     items = load_mango(stu_setting, **lkw)
+    if a.firmness:
+        items = add_firmness(items, keep=True)
     info = dataset_info(items)
+    if a.model == "grid_filter" and mcfg.get("emission") == "continuous" and a.setting == "both":
+        n = mw_columns(items).start - 1
+        mcfg["modalities"] = [["net", n], ["skip", 1], ["net", 2 * n]] + ([["scalar", 1]] if a.firmness else [])
     uses_mw = aml or a.setting in ("mw", "both")
     name = f"{a.model}_{a.setting}{a.tag}"
     name += f"_v{a.mw_view}" if a.mw_view and uses_mw else ""
     name += f"_side{a.photo_side}" if a.photo_side and a.setting != "mw" else ""
     name += "_hist" if a.history else ""
+    name += (
+        ("_trmw0" if a.train_mask_mw else "") + ("_temw0" if a.test_mask_mw else "") + ("_firm" if a.firmness else "")
+    )
     if aml:
         spec, reset = AML_METHODS[a.setting]
         over = {k: v for k, v in (("alpha", a.alpha), ("temp", a.temp), ("beta", a.beta), ("gamma", a.gamma))
@@ -302,12 +352,18 @@ def main() -> None:
         run_cfg = {"model": mcfg, "setting": a.setting, "seed": seed, "rounds": a.rounds, "k": a.k, **lkw,
                    "spec": dataclasses.asdict(spec) if aml else None, "lr": a.lr}  # fmt: skip
         (out / "config.json").write_text(json.dumps(run_cfg, indent=2))
-        tcfg = TrainConfig(epochs=a.epochs, batch_size=32, lr=a.lr, patience=10, n_obs_mode="all", seed=seed,
+        tcfg = TrainConfig(epochs=a.epochs, batch_size=32, lr=a.lr, patience=a.patience, n_obs_mode="all", seed=seed,
                            max_steps=a.max_steps, log_every=10)  # fmt: skip
         F_all, ids_all, lo_all, hi_all, cut_all = [], [], [], [], []
         for k, sp in enumerate(fold_list):
             isp = fold_item_ids(items, sp)
             tr, va, te = (select(items, isp[s]) for s in ("train", "val", "test"))
+            if a.train_mask_mw:
+                tr, va = mask_mw(tr), mask_mw(va)
+            if a.train_mask_mw or a.test_mask_mw:
+                te = mask_mw(te)
+            if a.firmness:  # measured only by cutting: never available when forecasting
+                te = with_columns(te, lambda x, v, it: np.concatenate([x[:-1], [0.0]]))
             key = jax.random.PRNGKey(1000 * seed + k)
             k_m, k_t, k_e, k_tea = jax.random.split(key, 4)
             model = build_model(mcfg, info, k_m)

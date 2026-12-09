@@ -1,0 +1,62 @@
+{
+  "age_clock": {
+    "pop_brier": 0.07714285714285712,
+    "spearman_firmness": 0.9270099415999663,
+    "spearman_within_day": -0.22053016112318724,
+    "seeds": 3
+  },
+  "rgb_clock": {
+    "pop_brier": 0.18240106660560473,
+    "spearman_firmness": 0.8435735996526269,
+    "spearman_within_day": -0.10117238384715588,
+    "seeds": 3
+  },
+  "both_clock": {
+    "pop_brier": 0.11786838172365831,
+    "spearman_firmness": 0.8166521927920103,
+    "spearman_within_day": -0.288211029092488,
+    "seeds": 3
+  },
+  "grid_filter_both_photo_only_hist_trmw0": {
+    "pop_brier": 0.0828080734031068,
+    "spearman_firmness": 0.926653640179476,
+    "spearman_within_day": -0.04714864669271963,
+    "seeds": 3
+  },
+  "grid_filter_both_mm_photo_hist_temw0_firm": {
+    "pop_brier": 0.07591164774364896,
+    "spearman_firmness": 0.9294398610508033,
+    "spearman_within_day": -0.039296569691706466,
+    "seeds": 3
+  },
+  "grid_filter_both_mm_full_hist_firm": {
+    "pop_brier": 0.07568026044302517,
+    "spearman_firmness": 0.929005644811116,
+    "spearman_within_day": -0.027717469966710078,
+    "seeds": 3
+  },
+  "grid_filter_both_mm_no_firm_hist": {
+    "pop_brier": 0.0898530094159974,
+    "spearman_firmness": 0.9243016355478363,
+    "spearman_within_day": -0.11532059632363582,
+    "seeds": 3
+  },
+  "transformer_rgb": {
+    "pop_brier": 0.19885473201672235,
+    "spearman_firmness": 0.22354899406571138,
+    "spearman_within_day": 0.07692864379794472,
+    "seeds": 3
+  },
+  "transformer_samd": {
+    "pop_brier": 0.20292317122220993,
+    "spearman_firmness": 0.0668693009118541,
+    "spearman_within_day": -0.13656100738167606,
+    "seeds": 3
+  },
+  "transformer_both": {
+    "pop_brier": 0.15489318345983824,
+    "spearman_firmness": 0.6668114054132291,
+    "spearman_within_day": -0.02757273122014764,
+    "seeds": 3
+  }
+}

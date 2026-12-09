@@ -13,7 +13,7 @@ from pathlib import Path
 import jax
 from omegaconf import OmegaConf
 
-from ripen.pipeline import build_from_run, evaluate_and_write, load_items, select, splits_for
+from ripen.pipeline import build_from_run, evaluate_and_write, load_items, run_feature_transform, select, splits_for
 
 
 def main() -> None:
@@ -30,7 +30,7 @@ def main() -> None:
         cfg.data.subsample_every = args.every
     if args.n_obs:
         cfg.eval.n_obs_list = list(args.n_obs)
-    items = load_items(cfg.data)
+    items = run_feature_transform(args.run_dir, load_items(cfg.data))
     sp = splits_for(cfg, items)
     tag = args.tag or f"{args.split}" + (f"_every{args.every}" if args.every else "") + (
         f"_nobs{'-'.join(map(str, args.n_obs))}" if args.n_obs else ""

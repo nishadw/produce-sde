@@ -1,0 +1,360 @@
+\documentclass{article}
+
+\usepackage[preprint]{neurips_2025}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts,amsmath,amssymb}
+\IfFileExists{microtype.sty}{\usepackage{microtype}}{}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{bm}
+
+\input{tables/numbers}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\dd}{\mathrm{d}}
+
+\title{Physics Clocks for Shelf-Life Forecasting:\\
+Exact First-Passage Filtering of a Latent Ripening Diffusion}
+
+\author{%
+  Nishad Wajge\\
+  University of Maryland, College Park
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We forecast how many days a piece of fruit has left before it spoils, from photographs taken during storage. We model
+ripeness as a one-dimensional latent diffusion whose speed is set by storage temperature through a chemical-kinetics
+clock, and define spoilage as the first passage of ripeness across a boundary. Instead of training with a variational
+bound, we propagate the ripeness density on a grid with the forward Kolmogorov operator and multiply in the photo
+likelihood at each visit, which gives the exact marginal likelihood of interval-censored spoilage times. We put a
+posterior over the clock's activation energy so that the model knows how little two nearby training temperatures tell
+it about a third. On a public set of 478 avocados stored at three temperatures, the model is statistically tied with
+a transformer on fruit like those it trained on (CRPS 0.83 vs.\ 0.74 days) and cuts error at an unseen cold
+temperature from 7.4 to 2.1 days with calibrated intervals (98\% coverage of 80\% intervals vs.\ 16\%). Training the
+transformer on Arrhenius-time-warped sequences does not close this gap. We also report what does not work: the same
+clock fails at unseen warm temperatures, and a diagnostic based on same-age ranking shows that the filter's forecasts
+come from elapsed time and the clock, not from the photographs. Replacing the photo read-out with a generative photo
+model (the filter must predict each photo from ripeness) makes the photos count, removes the warm-temperature failure
+(error at an unseen 20\,\textdegree C and ambient drops from 4.5 and 6.1 to about 1 day) and, with colour and
+softening as separate processes, gives the smallest worst-case error at an unseen temperature (2.4 days) among the
+photo-only models we tabulate, on par with an untabulated latent-SDE variant trained on the full ELBO (2.5 days), at a
+cost of about half a day in distribution. On mangoes, firmness measured only at training
+time improves photo-only forecasts when the fruit's age is known, and nothing helps when it is not.
+\end{abstract}
+
+\section{Introduction}
+
+A large share of fresh produce is thrown away because nobody knows how long it will last. Shelf life depends on how
+ripe a fruit is now and how fast it is ripening, and the speed depends strongly on temperature. Two kinds of model
+address this. Food scientists fit kinetic models: a quality index decays at a rate that follows the Arrhenius law,
+calibrated per product \citep{vanboekel2008kinetic}. These extrapolate across temperature but read no photographs.
+Machine-learning models read photographs and predict days left, but nothing in them says what should happen in a cold
+room they never saw.
+
+We combine the two with a latent stochastic process. Ripeness $R_t$ is a scalar diffusion whose drift and noise are
+small neural networks, and whose time runs at a temperature-dependent rate $\kappa(T)$. Spoilage is the first time $R_t$
+crosses a boundary, as in threshold regression and degradation modelling
+\citep{lee2006threshold,whitmore1997modelling}. Photos are noisy observations of $R_t$. Because the state is one
+dimensional, we can compute everything on a grid: the filter is exact, the likelihood of interval-censored spoilage
+times is exact, and the forecast is a first-passage distribution rather than a regression output.
+
+Our contributions are:
+\begin{enumerate}
+\item An \textbf{exact grid filter} for a latent ripening diffusion with a killing boundary, trained by maximum
+  likelihood on interval- and right-censored spoilage times, with per-fruit speed integrated out by quadrature
+  (\S\ref{sec:method}). Exact training closes most of the in-distribution gap that a variational latent SDE leaves to a
+  transformer.
+\item A \textbf{Bayesian Arrhenius clock}: a variational posterior over the activation energy and per-storage-group
+  offsets. When training temperatures are close together the posterior stays wide, and forecasts at a distant
+  temperature are wide and calibrated instead of confidently wrong (\S\ref{sec:results}).
+\item A controlled test of \textbf{physics as data versus physics in the model}: a transformer trained on sequences
+  time-warped by the same Arrhenius law gains only 0.37 CRPS at 10\,\textdegree C and stays about 5 days behind.
+\item A \textbf{generative photo emission} and a \textbf{two-process} (colour, softening) filter that make the photos
+  count and remove the clock's warm-temperature failure, with the trade-off against in-distribution accuracy measured
+  (\S\ref{sec:photo}); and evidence that the filter's gradient is the backward Kolmogorov solve, at a cost that does not
+  grow with how long a fruit is watched.
+\item \textbf{Negative results with diagnostics}: a same-age ranking test that exposes a filter ignoring its photos;
+  a planner for photo days and one for storage temperatures that work as designed but gain nothing on this data; and
+  on mangoes, extra sensors used only in training help only when the fruit's age is known.
+\end{enumerate}
+
+\section{Related work}
+
+\paragraph{Latent differential equations.} Latent ODEs \citep{rubanova2019latent} and latent SDEs trained with an
+evidence lower bound \citep{li2020scalable,kidger2021efficient} model irregularly sampled sequences. Their posterior is
+approximate and their training bound can bias rates; we avoid both by working in one dimension, where the filter is
+exact.
+
+\paragraph{First-hitting-time survival models.} Threshold regression \citep{lee2006threshold} and Wiener degradation
+models \citep{whitmore1997modelling} define the event as a boundary crossing and are standard in reliability. DeepFHT
+\citep{cristofoletto2025deepfht} maps covariates to the parameters of a closed-form hitting-time distribution. We keep
+the hitting-time view but let drift and noise be state-dependent networks, condition on a sequence of photographs by
+filtering, and couple time to temperature.
+
+\paragraph{Temperature laws.} The Arrhenius law and the square-root law of \citet{ratkowsky1982relationship} are the
+standard temperature models in food kinetics \citep{vanboekel2008kinetic}. We use both as clocks inside the model and
+put a posterior on their parameters.
+
+\paragraph{Evaluation and multimodal training.} We score forecasts with the continuous ranked probability score (CRPS)
+\citep{gneiting2007strictly}; under censoring the censored log-likelihood is proper but survival CRPS is not
+\citep{rindt2022survival}, so we train on the likelihood and report CRPS on uncensored test instances. We recalibrate
+in-distribution forecasts on validation fruit \citep{kuleshov2018accurate}. For sensors available only in training we
+compare to SAMD-style distillation \citep{shen2023auxiliary}.
+
+\section{Method}
+\label{sec:method}
+
+\paragraph{Process.} Each fruit has a ripeness $R_t\in\R$ that evolves on a physiological clock,
+\begin{equation}
+\dd R_t = \kappa(T)\,e^{\rho}\,\mu(R_t)\,\dd t + \sqrt{\kappa(T)\,e^{\rho}}\;\sigma(R_t)\,\dd W_t,
+\label{eq:sde}
+\end{equation}
+where $\mu\ge 0$ (ripening does not reverse) and $\sigma>0$ are small MLPs, $T$ is the storage temperature, and
+$\rho\sim\mathcal N(0,s^2)$ is a per-fruit speed. Five ordinal ripeness stages are defined by thresholds on $R$; spoilage
+is the first passage of $R_t$ above the top threshold $b$. Scaling drift by $\kappa$ and variance by $\kappa$ makes
+temperature a pure change of time: a fruit at rate $2\kappa$ follows the same path in half the days.
+Figure~\ref{fig:schematic} shows the idea.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/schematic.png}
+\caption{The model on synthetic data. Ripeness diffuses upward at a speed set by temperature; spoilage is the first
+passage across the end-of-shelf-life boundary (dashed). The shelf-life distributions on the right are first-passage
+distributions, computed exactly by the backward Kolmogorov equation.}
+\label{fig:schematic}
+\end{figure}
+
+\paragraph{Exact filter.} We discretise $R$ on $N=160$ nodes and build the generator $L$ of~\eqref{eq:sde} at
+$\kappa=1$, with the boundary as an absorbing cemetery state. Propagating a density for physiological time $s$ is
+multiplication by $e^{sL}$, which we compute by Crank--Nicolson \citep{crank1947practical} steps and repeated squaring,
+so that any elapsed time $\kappa\,\Delta t$ costs $O(\log)$ matrix--vector products. At each visit we multiply the
+propagated density by the emission $p(x_k\mid R)$ of the photo features $x_k$ and normalise; the log normalisers sum to
+the exact log-likelihood of the photo sequence. The spoilage observation enters at the end: a fruit seen unspoiled at
+$\ell$ and spoiled at $h$ contributes the probability that it survives to $\ell$ and is absorbed in $(\ell,h]$; a
+right-censored fruit contributes survival to $\ell$. The per-fruit speed $\rho$ is integrated out by 7-node
+Gauss--Hermite quadrature, so the likelihood stays exact. Forecasts use only the visible photos: the filtered density at
+the last photo, pushed through the backward-Kolmogorov survival table $S(s,r)=P(\text{no passage within }s\mid R=r)$,
+gives the CDF of days left.
+
+\paragraph{Photo emission.} Photo features are frozen ResNet-18 embeddings \citep{he2016deep}. A small network maps them
+to a soft stage distribution $q(\cdot\mid x)$, and the emission is $p(x\mid R)\propto\sum_j q(j\mid x)\,P(j\mid R)$, where
+$P(j\mid R)$ is an ordinal-logistic link on the stage thresholds. Expert stage labels are never filtered on; they train
+$q$ through an auxiliary cross-entropy. For several modalities (\S\ref{sec:mango}) each sensor block adds its own
+emission on the same $R$: a Gaussian $\mathcal N(R;\,m(x),v(x))$ for a learned feature block, or
+$\log x\sim\mathcal N(a-bR,\,c^2)$ for a scalar such as flesh firmness. A block missing at a visit contributes a factor of
+one, so a model trained with extra sensors runs on photos alone.
+
+\paragraph{Generative photo emission.} The soft-stage emission is not a density of the photo: a flat $q$ makes it
+constant in $R$ at no cost to the likelihood (\S\ref{sec:results} shows the trained filter does exactly that). The
+generative emission is a normalised density of the photo features, $x\sim\mathcal N\big(a+bR+f(R),\,
+\mathrm{diag}(s^2)\big)$ with $f$ a small MLP, on photo features whitened by a PCA fitted on the training fruit (a
+learned projection would let the likelihood grow without bound). The filter must now predict each photo from
+ripeness; the prediction error is what moves its belief, the Bayesian-filtering form of predictive coding. Ignoring the
+photos is no longer a stationary point when they drift with ripeness.
+
+\paragraph{Two processes.} With one $R$, colour (what a photo shows) and softening (what ends shelf life) share an
+axis. The two-process filter has a colour coordinate $C$ (reflecting, never kills) and a softening coordinate $S$
+(killed at the boundary), each with its own drift, noise and clock; colour's clock has its own activation energy
+($E_a+\Delta E_a$). The per-fruit speed $e^{\rho}$ is shared, so a fruit whose colour moves fast is inferred to soften
+fast. Photos are a generative density of $(C,S)$. The dynamics are separable, so the joint density propagates as
+$P_C\,P\,P_S^{\top}$ on a $24\times48$ grid.
+
+\paragraph{Gradients.} The likelihood is linear in the initial density, $L=g_0^{\top}p_0$, where $g_0$ comes from
+running the transposed propagator (the backward Kolmogorov operator) from the censoring observation back to the first
+visit; reverse-mode differentiation of the forward filter computes exactly this backward solve (verified to numerical
+precision in the code's tests). Because elapsed time enters only through which of 13 precomputed matrix powers are
+applied, the gradient's memory and time do not depend on how long a fruit is watched: \gradcostGF{} at every span from 8
+to 256 days, against \gradcostSDE{} for the ELBO latent SDE (16 fruit, CPU). One numerical caveat matters in practice:
+discarded filter steps (hidden visits) must not divide by a vanishing normaliser, or float32 gradients overflow even
+though the likelihood is finite.
+
+\paragraph{Bayesian Arrhenius clock.} The rate is
+$\kappa(T)=\kappa_{\mathrm{ref}}\exp\!\big(-\tfrac{E_a}{\mathcal R}(\tfrac1T-\tfrac1{T_{\mathrm{ref}}})\big)\,e^{\delta_g}$
+with a log-normal prior on $E_a$ that covers the food-kinetics range \citep[about 25--100 kJ/mol;][]
+{vanboekel2008kinetic} and a shrunken offset $\delta_g\sim\mathcal N(0,\tau^2)$ per storage group $g$, which absorbs what
+one nominal temperature cannot (ambient storage). Both get Gaussian variational posteriors; the loss adds their KL scaled
+by one over the number of training fruit, and forecasts average 8 clock draws. An unseen group's offset returns to its
+prior. We also test a version without offsets and the Ratkowsky law $\kappa\propto(T-T_{\min})^2$ with a posterior on
+$T_{\min}$, and a curved Arrhenius plot from macromolecular rate theory \citep{hobbs2013mmrt}: Eyring kinetics with an
+activation heat capacity $\Delta C_p$, $\ln k=\ln k_{\mathrm{ref}}+\ln\tfrac{T}{T_0}-\tfrac{E_a}{\mathcal R}
+\big(\tfrac1T-\tfrac1{T_0}\big)+\tfrac{\Delta C_p}{\mathcal R}\big(\ln\tfrac{T}{T_0}+\tfrac{T_0}{T}-1\big)$, with a
+posterior on $\Delta C_p$ (prior $\mathcal N(0,4000^2)$\,J/mol/K).
+
+\paragraph{Training.} We minimise the negative exact log-likelihood with Adam (learning rate $10^{-2}$, the clock
+parameters at a separate rate), select the checkpoint by validation CRPS, and train 5 seeds (3 for the photo-model and MMRT studies, marked in the
+tables). The code (JAX, equinox,
+diffrax) and every experiment's plan, job scripts and result tables are in the project repository.
+
+\section{Experimental setup}
+
+\paragraph{Data.} The public Hass avocado set\footnote{Mendeley Data, \url{https://doi.org/10.17632/3xd9n945v8.1}, CC BY 4.0.} has 478 fruit photographed daily (14{,}710
+photos) at 10\,\textdegree C, 20\,\textdegree C or ambient (18.7\,\textdegree C on average), with an expert stage per
+photo and the day each fruit passed the end of shelf life. The mango set has 48 fruit from two lab batches, each
+photographed, scanned with a microwave sensor and cut on a single day to measure flesh firmness; the label is whether
+the fruit was past its shelf life on that day.
+
+\paragraph{Splits.} \emph{In-distribution}: a fixed split by fruit (65 test fruit). \emph{Held-out temperature}: train
+on two storage groups, test on the third. When 10\,\textdegree C is held out, the two training groups are 1.3\,\textdegree C
+apart, so the data hardly identify $E_a$; this is the hard extrapolation case. Every test fruit is scored from every
+prefix of its photo sequence.
+
+\paragraph{Baselines.} A transformer over the visit sequence (2 layers, width 64, time and gap encodings, survival
+head) \citep{vaswani2017attention}, also given the storage temperature and, in a second variant, trained on copies of
+each sequence time-warped by the Arrhenius law to temperatures between the training groups and beyond. A Wiener
+degradation process \citep{whitmore1997modelling} on the stage labels, which reads the expert labels at test time and
+is therefore a reference rather than a competitor. A latent SDE with the same dynamics trained by an ELBO
+\citep{li2020scalable}.
+
+\paragraph{Metrics.} CRPS of the days-left distribution (in days), coverage of the central 80\% interval, and the
+same-age C-index: Harrell's concordance \citep{harrell1982evaluating} restricted to pairs of fruit photographed on the
+same storage day, which is 0.5 for any model that ignores the photos. Differences are paired fruit-bootstrap means with
+95\% intervals; $^\ast$ marks intervals that exclude zero.
+
+\section{Results}
+\label{sec:results}
+
+\input{tables/main}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/transfer.pdf}
+\caption{CRPS by split. At the unseen cold temperature only the physics models stay near 2 days; the Bayesian clock pays
+for this at the warm held-out groups.}
+\label{fig:transfer}
+\end{figure}
+
+Table~\ref{tab:main} and Figure~\ref{fig:transfer} give the main comparison.
+
+\paragraph{In distribution, exact training nearly closes the gap.} The grid filter with the Bayesian clock scores 0.83
+against the transformer's 0.74 (difference \sigBayesTfEone{}, not significant), and beats the ELBO-trained latent SDE
+with the same dynamics (0.91). The point-clock filter is at 0.95.
+
+\paragraph{At an unseen cold temperature the clock decides.} Held out at 10\,\textdegree C, the transformer is off by
+7.4 days and its 80\% intervals cover 16\% of outcomes. The grid filter with a point Arrhenius clock fails the same way
+(7.9, 5\%). With the Bayesian clock the error drops to 2.05 days with 98\% coverage
+(vs.\ the transformer: \sigBayesTfTten{}; vs.\ the point clock: \sigBayesBaseTten{}). The mechanism is the posterior on
+$E_a$: two training temperatures 1.3\,\textdegree C apart leave it wide, and the forecast at 10\,\textdegree C inherits
+that width. The model ties the Wiener process, which reads expert labels at test time (with per-fruit speed:
+\sigFullWienerTten{}).
+
+\paragraph{Physics as data is not enough.} Training the transformer on Arrhenius-warped sequences improves it at every
+held-out temperature, 0.37 days at 10\,\textdegree C (\sigAugTempTten{} vs.\ the transformer given the temperature), but
+leaves it 5 days behind the grid filter there (\sigAugBayesTten{}). Augmentation teaches the network the warps it was
+shown; it does not give it a law to extrapolate with.
+
+\paragraph{The same clock fails at warm held-out groups.} When 20\,\textdegree C or ambient is held out, the
+Bayesian clock with group offsets scores 3.8 and 5.4, worse than every baseline, with large spread across seeds. Without
+offsets the warm groups are fine (0.74 at 20\,\textdegree C) but cold coverage is gone (6.2 at 10\,\textdegree C;
+\sigNooffBayesTten{} vs.\ with offsets). The Ratkowsky law sits in between and is numerically unstable. A curved
+Arrhenius plot (MMRT) softens the trade-off without removing it: with offsets it cuts the warm errors
+(\sigMmrtBayesTtwenty{} at 20\,\textdegree C, \sigMmrtBayesTamb{} at ambient) at a cost at 10\,\textdegree C
+(\sigMmrtBayesTten{}); without offsets it improves 10\,\textdegree C over straight Arrhenius (\sigMmrtNooffTten{}) but
+stays at 5.5 days. No
+single clock we tried wins at every temperature; \S\ref{sec:photo} shows that evidence about each fruit does better
+than a better curve.
+
+\input{tables/sameage}
+
+\paragraph{The filter does not read the photos.} Table~\ref{tab:sameage} shows that among fruit photographed on the
+same day the grid filter ranks spoilage order at chance (0.50), while the transformer reaches 0.63. The learned stage
+thresholds collapse into a narrow band and the photo emission becomes flat, so the posterior over $R$ is the same for
+every photo at a given age. Replacing the features with a rate-trained pair encoder, calibrated colour or fruit crops,
+or pinning the thresholds, does not change this. The in-distribution result above should therefore be read as
+\emph{elapsed time plus a physical clock comes within 0.09 CRPS of a transformer that reads the photos}, and the
+cold-storage result as a property of the clock. In a related study, two photos could not identify the storage
+temperature: the inferred temperature sat at the prior midpoint for every fruit.
+
+\subsection{Making the filter read photos}
+\label{sec:photo}
+
+\input{tables/photo}
+
+Table~\ref{tab:photo} compares three ways of letting photos in.
+
+\paragraph{Anchoring the stage emission} (stage units, a fixed link sharpness and a capped spread) is enough to make
+photos count: same-age ranking rises to 0.59 and in-distribution error falls to 0.78 (\sigAnchBayesEone{} vs.\ the
+stage emission). Two photos four days apart now identify the storage temperature (error 2.2\,\textdegree C, cold vs.\
+warm called correctly for 90--96\% of fruit). But cold transfer collapses: 4.0 days at 10\,\textdegree C with 47\%
+coverage (\sigAnchBayesTten{}). A photo read through a mapping trained warm pins ripeness confidently, and cold fruit
+look different for their stage.
+
+\paragraph{The generative emission} trades the other way. It removes the warm-temperature failure of the Bayesian clock:
+\sigGenBayesTtwenty{} at 20\,\textdegree C and \sigGenBayesTamb{} at ambient against the stage emission, coming
+within half a day of the transformer (\sigGenTfTamb{}). At 10\,\textdegree C it is 2.6 days, better than the anchored
+emission (\sigGenAnchTten{}). Photos count a little (same-age 0.54--0.56) and temperature is again inferable (cold
+call 86--91\%). The cost is in distribution: \sigGenBayesEone{}. Each visit contributes 8--16 photo features against
+one spoilage observation per fruit, and the fit spends its capacity on predicting photos.
+
+\paragraph{Two processes} beat the one-process generative filter in distribution (\sigTpGenEone{}), at
+10\,\textdegree C (\sigTpGenTten{}, coverage 78\% vs.\ 69\%) and at ambient (\sigTpGenTamb{}), but not by reading
+photos better (same-age 0.55 vs.\ 0.54): softening no longer has to explain the photos. Its worst error at an unseen
+temperature, 2.4 days, is the smallest among the photo-only models in Tables~\ref{tab:main} and~\ref{tab:photo} (the
+stage-emission filter 6.1 and the transformer 7.3 on the same seeds), on par with a latent-SDE variant trained on the
+full ELBO (2.5 days, 5 seeds, not tabulated); we ran no paired test between the two. The colour clock learns the same temperature
+response as softening ($\Delta E_a$ under 1\,J/mol in all runs): three constant temperatures give the two processes no
+reason to differ.
+
+\subsection{Planning photos and storage}
+\label{sec:plan}
+
+Both planners differentiate through the filter. \emph{Photo days}: with a generative emission the filter can simulate
+the photos it has not seen, so the value of a photo plan is the expected forecast variance over simulated photos. On 50
+test fruit photographed daily, choosing two of days 1--7 (with days 0 and 8 fixed) for a forecast on day 8, the model's
+plan (CRPS 1.29) ties evenly spaced photos (1.29) and beats early, late and random choices (1.32--1.44); the best pair
+in hindsight reaches 1.15. The mechanism is as expected: with an unknown per-fruit speed the model spreads photos out to
+measure it (71\% of fruit), without one it mostly takes the latest days. \emph{Storage temperatures}: gradient descent
+through the two-process filter on a seven-day schedule matches the best constant temperature to $3\times10^{-4}$ in
+P(ready and unspoiled on delivery) and improves on storing at 20\,\textdegree C (0.19 vs.\ 0.12 in distribution).
+No schedule beats the best constant temperature, for a reason the model makes explicit: each process accumulates
+physiological time, so a schedule matters only if colour and softening respond differently to temperature, and with
+three constant storage temperatures the model learns that they do not ($\Delta E_a\approx0$).
+
+\subsection{Mangoes: sensors available only in training}
+\label{sec:mango}
+
+\input{tables/mango}
+
+Each mango is photographed, scanned and cut once, so the task is a single-photo forecast. Table~\ref{tab:mango}
+uses the multimodal filter. With the fruit's age known, adding measured firmness as a training-only emission improves
+the photo-only forecast from 0.083 to 0.070 (significant), slightly below the known-age reference (0.077). Adding the
+microwave scan on top hurts (0.076). With age hidden, every model is near 0.20 and the best is the simple reference that
+estimates age from colour (0.18): firmness supervision helps place a fruit on a known timeline but does not recover the
+timeline from a photo.
+
+\section{Limitations}
+\label{sec:limits}
+
+The cold/warm trade-off is the main open problem: group offsets let the clock cover a distant temperature but, with
+only two training groups, trade off against $E_a$ and break the warm held-out groups. More storage temperatures would
+identify $E_a$ directly; with the existing data, hierarchical priors across fruit types are the obvious next step.
+No photo model wins everywhere: ignoring photos is best in distribution and at 10\,\textdegree C, the anchored emission
+reads photos best and fails cold, the generative and two-process filters are the most robust held out and lose about
+half a day in distribution; weighting the photo term against the spoilage term is untested. The two planners can only
+be validated against data with changing temperatures and photo schedules, which we do not have.
+Results are on one public avocado set with three temperatures and 48 mangoes, so the mango conclusions are fragile. The
+Ratkowsky runs finished for 2--5 of 5 seeds. In-distribution forecasts are over-covered before recalibration (96\% for
+80\% intervals).
+
+\section{Conclusion}
+
+Putting a temperature law inside a latent first-passage model, with exact training and an honest posterior over the
+law's parameters, gives calibrated shelf-life forecasts at a storage temperature the model never saw, where a
+transformer, with or without physics-warped training data, is confidently wrong. The same structure exposes where the
+model is weak and how far it can be pushed: a generative photo model removes the warm-temperature failure, and
+separating colour from softening gives forecasts at an unseen temperature as robust as any photo-only model we
+trained, at a measured cost in distribution.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

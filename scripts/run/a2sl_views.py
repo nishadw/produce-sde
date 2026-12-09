@@ -48,8 +48,9 @@ def fold_path(k: int) -> Path:
     return ROOT / "configs" / "splits" / f"a2sl_view_fold{k}.json"
 
 
-# all-fruit study (docs/plans/2026-11-19_a2sl-all-fruit.md): every fruit with at least one unspoiled photo is held out
-# once (avo01-12); avo13-15 were first photographed already spoiled, so they have no forecast to score and always train.
+# all-fruit study (experiments/2026-11-19_a2sl-all-fruit/plan.md): every fruit with at least one unspoiled photo is
+# held out once (avo01-12); avo13-15 were first photographed already spoiled, so they have no forecast to score and
+# always train.
 # Validation: two fruit whose spoilage was observed (seen unspoiled, then spoiled), never the test fruit.
 ALL_TEST = [f"avo{i:02d}" for i in range(1, 13)]
 OBSERVED = ["avo01", "avo02", "avo03", "avo08", "avo09", "avo10", "avo11", "avo12"]

@@ -1,4 +1,4 @@
-"""A2SL half-synthetic data x random start (docs/plans/2026-11-17_a2sl-imputation-random-start.md).
+"""A2SL half-synthetic data x random start (experiments/2026-11-17_a2sl-imputation-random-start/plan.md).
 
 One run = one model x input x synthetic method x start, over seeds x the 4 leave-one-tracked-fruit-out folds of
 scripts/run/a2sl_views.py (labels hidden). Data: ``ripen.data.a2sl_synth`` (real days 1-5, regression to day 15).

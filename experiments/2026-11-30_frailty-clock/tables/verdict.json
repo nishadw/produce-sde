@@ -1,0 +1,35 @@
+{
+  "sde_frailty": {
+    "c1_not_worse_than_transformer_in_dist": false,
+    "delta_crps_vs_transformer": [
+      0.1867473932126137,
+      0.11390824302383465,
+      0.27231317630124946
+    ],
+    "c2_t10": false,
+    "t10_mae": 4.905338744926632,
+    "t10_cov80": 0.2527005931938807
+  },
+  "sde_bayes": {
+    "c1_not_worse_than_transformer_in_dist": false,
+    "delta_crps_vs_transformer": [
+      0.23106987724679717,
+      0.1581208078811531,
+      0.32517827113200337
+    ],
+    "c2_t10": false,
+    "t10_mae": 4.133749609740869,
+    "t10_cov80": 0.9215735248204808
+  },
+  "sde_full": {
+    "c1_not_worse_than_transformer_in_dist": false,
+    "delta_crps_vs_transformer": [
+      0.21413218907681422,
+      0.14942347607259313,
+      0.291580441149617
+    ],
+    "c2_t10": false,
+    "t10_mae": 4.001436153605995,
+    "t10_cov80": 0.9780830471433031
+  }
+}

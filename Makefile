@@ -1,7 +1,7 @@
 PY ?= python
 DATA ?= avocado
 
-.PHONY: help install lint test smoke synthetic synthetic-quick splits features all-models \
+.PHONY: help install lint test smoke new-exp paper check-links synthetic synthetic-quick splits features all-models \
         ablation-sampling ablation-photos logo gradients summary foundations
 
 help:
@@ -16,6 +16,17 @@ lint:               ## ruff check + format check
 
 test:               ## CPU test suite
 	$(PY) -m pytest
+
+new-exp:            ## start a study: make new-exp SLUG=frailty-clock Q="the question"
+	@test -n "$(SLUG)" || (echo "usage: make new-exp SLUG=<slug> Q=\"<question>\"" && exit 2)
+	$(PY) scripts/new_experiment.py $(SLUG) --question "$(Q)"
+
+paper:              ## paper/main.pdf: tables + figures from experiments/*/tables, then latexmk
+	$(PY) scripts/reports/paper_tables.py
+	cd paper && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+
+check-links:        ## every relative Markdown link resolves
+	$(PY) scripts/check_links.py
 
 smoke:              ## every model, one batch, synthetic (+ avocado if data/avocado exists)
 	$(PY) scripts/run/smoke_all.py
