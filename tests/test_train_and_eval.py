@@ -112,3 +112,25 @@ def test_nonfinite_steps_are_skipped(synthetic_items, synthetic_info):
     with pytest.raises(FloatingPointError):
         train(Toy(jnp.asarray(0.0), 1.0), synthetic_items, [], synthetic_info, cfg, jax.random.PRNGKey(0),
               log=lambda *_: None)  # fmt: skip
+
+
+def test_finite_loss_with_nonfinite_gradient_is_skipped(synthetic_items, synthetic_info):
+    """A finite loss can still have a NaN gradient (e.g. a jnp.where branch or sqrt at 0). Applying that update
+    turns every parameter into NaN and kills the run (2026-12-08 generative-emission runs); such a step must be
+    skipped like a non-finite loss."""
+    import equinox as eqx
+    import jax.numpy as jnp
+
+    class Toy(eqx.Module):
+        w: jax.Array
+
+        def loss(self, batch, key):
+            bad = jax.random.bernoulli(key, 0.15)
+            # finite value either way; on 'bad' steps the gradient of sqrt(w - w) at 0 is NaN
+            spike = jax.lax.cond(bad, lambda w: jnp.sqrt(w - jax.lax.stop_gradient(w)), lambda w: 0.0 * w, self.w)
+            return (self.w - 5.0) ** 2 + spike
+
+    cfg = TrainConfig(epochs=20, batch_size=4, lr=0.3, patience=50)
+    m, _ = train(Toy(jnp.asarray(0.0)), synthetic_items, [], synthetic_info, cfg, jax.random.PRNGKey(0),
+                 log=lambda *_: None)  # fmt: skip
+    assert np.isfinite(float(m.w)) and abs(float(m.w) - 5.0) < 0.5

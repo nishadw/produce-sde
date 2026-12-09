@@ -101,7 +101,9 @@ def train(
         loss, grads = eqx.filter_value_and_grad(lambda m: m.loss(batch, key))(model)
         updates, opt_state = opt.update(grads, opt_state, eqx.filter(model, eqx.is_inexact_array))
         model = eqx.apply_updates(model, updates)
-        return model, opt_state, loss
+        # a finite loss can still have a NaN gradient; applying it would make every parameter NaN
+        ok = jnp.isfinite(loss) & jnp.isfinite(optax.global_norm(grads))
+        return model, opt_state, loss, ok
 
     if cfg.select_on not in ("loss", "crps"):
         raise ValueError(f"select_on must be 'loss' or 'crps', got {cfg.select_on!r}")
@@ -116,11 +118,11 @@ def train(
         n_bad, n_batches = 0, -(-len(ep_items) // cfg.batch_size)
         for batch in _batches(ep_items, info, cfg.batch_size, rng, cfg.n_obs_mode, shuffle=True):
             key, sub = jax.random.split(key)
-            new_model, new_state, loss = step(model, opt_state, batch, sub)
-            if not bool(jnp.isfinite(loss)):  # skip the step: keep parameters and optimiser state
+            new_model, new_state, loss, ok = step(model, opt_state, batch, sub)
+            if not bool(ok):  # non-finite loss or gradient: skip the step, keep parameters and optimiser state
                 n_bad += 1
                 if n_bad > max(5, n_batches // 2):  # mostly broken, not an occasional bad batch
-                    raise FloatingPointError(f"non-finite loss on {n_bad} steps at epoch {epoch}")
+                    raise FloatingPointError(f"non-finite loss or gradient on {n_bad} steps at epoch {epoch}")
                 continue
             model, opt_state = new_model, new_state
             tot += float(loss) * batch.batch_size
